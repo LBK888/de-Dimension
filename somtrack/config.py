@@ -36,12 +36,34 @@ class TrackConfig:
     times_are_calibrated: bool = False      # True -> T already in time_unit
 
     min_spots: int = 20                     # drop tracks shorter than this
-    trim_fraction: float = 0.6              # legacy MD_Decile_Range (1.0 = no trim)
-    use_trimmed_stats: bool = True
+    # 3.2: the central-60 % trim is off by default.  On sparse movers it kept
+    # only resting jitter (see docs/METRICS.md, "Why the defaults changed").
+    trim_fraction: float = 0.6              # legacy MD_Decile_Range, used only when trimming
+    use_trimmed_stats: bool = False
 
-    halt_speed_threshold: float = 0.0       # length_unit/time_unit; 0 -> auto
-    halt_threshold_px: float = 1.5          # legacy fallback when auto is off
-    auto_halt_threshold: bool = True        # Otsu-like split of the speed histogram
+    halt_speed_threshold: float = 0.0       # length_unit/time_unit; > 0 overrides everything
+    halt_threshold_px: float = 1.5          # fixed step threshold when auto is off
+    auto_halt_threshold: bool = True        # derive the movement threshold from the data
+    auto_halt_method: Literal["turn", "otsu"] = "turn"   # see metrics.movement_threshold
+
+    # ---- 3.2 coordinate cleaning -------------------------------------------
+    despike: bool = True                    # drop single-frame A -> B -> A detections
+    spike_min_px: float = 0.5               # excursion must exceed this (pixels) ...
+    spike_return_ratio: float = 0.25        # ... and the next frame return within this share
+    max_step_frames: int = 1                # a step spanning more frames crosses a gap; 0 = off
+    angles_from_moving_only: bool = True    # headings and turns only where the animal moves
+    body_angle_convention: Literal["auto", "same", "flip_y"] = "auto"
+    min_detected_fraction: float = 0.0      # drop tracks detected in fewer frames than this
+
+    # ---- 3.2 bout, time-course and arena features --------------------------
+    min_events: int = 5                     # fewer bouts / turns than this -> metric is NaN
+    turn_threshold_deg: float = 30.0        # bout-to-bout reorientation counted as a turn
+    real_bout_factor: float = 2.0           # turn features use bouts displacing >= this x threshold
+    long_rest_time: float = 5.0             # time_unit; rests at least this long are "long"
+    activity_bin: float = 60.0              # time_unit; bin for the activity time course
+    arena: Literal["none", "wells"] = "none"   # "wells": one animal per circular well
+    well_diameter: float = 0.0              # length_unit; 0 -> estimated per recording
+    coverage_cell: float = 0.0              # length_unit; 0 -> well diameter / 16
 
     drop_edge_margin: float = 0.0           # in pixels; 0 disables edge trimming
     image_width: float | None = None
@@ -51,6 +73,21 @@ class TrackConfig:
     smoothing_window: int = 0               # 0 = off; Savitzky-Golay window (odd)
 
     body_length_column: str | None = None   # enables body-length normalised metrics
+
+    @classmethod
+    def legacy_defaults(cls, **kw) -> "TrackConfig":
+        """The track settings SOMTrack 3.1 and earlier used, to reproduce old tables.
+
+        Trimmed statistics, no despiking, steps taken across detection gaps,
+        headings on every step (a still frame reads as 0 deg), the Otsu threshold
+        and the body angle taken as given.  The bout, time-course and arena
+        features did not exist then and are still computed.
+        """
+        base = dict(use_trimmed_stats=True, auto_halt_method="otsu", despike=False,
+                    max_step_frames=0, angles_from_moving_only=False,
+                    body_angle_convention="same")
+        base.update(kw)
+        return cls(**base)
 
 
 # --------------------------------------------------------------------------

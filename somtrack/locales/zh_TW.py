@@ -1781,6 +1781,153 @@ MESSAGES: dict[str, str] = {
     "one.":
         "在「每組一張映射圖」的圖中，只含少數該組樣本的節點會畫成半透明，"
         "以免看起來和樣本多的節點一樣重要。",
+
+    # ---- 3.2: revised track metrics, coordinate cleaning --------------------
+    "Mean speed over all valid steps, pauses and detection jitter included; distance_rate and speed_moving_mean separate the two.":
+        "所有有效步的平均速度，包含停頓與偵測抖動；distance_rate 與 speed_moving_mean 將兩者分開。",
+    "SD of speed over all valid steps.": "所有有效步速度的標準差。",
+    "Mean signed tangential acceleration; close to zero by construction, use accel_abs_mean.":
+        "帶正負號切向加速度的平均；依定義接近零，請改用 accel_abs_mean。",
+    "SD of the signed tangential acceleration.": "帶正負號切向加速度的標準差。",
+    "Total distance over valid steps; grows with track duration.": "有效步的總距離；隨軌跡長短而增加。",
+    "Distance per time": "單位時間移動距離",
+    "Path length of moving steps per unit of valid recording time.": "移動步的路徑長度除以有效紀錄時間。",
+    "Speed while moving": "移動時速度",
+    "Mean speed over moving steps.": "移動步的平均速度。",
+    "Speed SD while moving": "移動時速度標準差",
+    "SD of speed over moving steps.": "移動步速度的標準差。",
+    "Mean |acceleration|": "平均 |加速度|",
+    "Mean unsigned change in speed between two steps, at least one of them moving.":
+        "相鄰兩步（至少一步在移動）之間速度變化絕對值的平均。",
+    "Mean signed turning rate between consecutive moving steps; near zero unless the animal circles.":
+        "連續移動步之間帶正負號轉向速率的平均；除非動物繞圈，否則接近零。",
+    "SD of the turning rate between consecutive moving steps.": "連續移動步之間轉向速率的標準差。",
+    "Mean change in turning rate over three consecutive moving steps.": "三個連續移動步之間轉向速率變化的平均。",
+    "SD of angular acceleration.": "角加速度的標準差。",
+    "Mean |turn| per unit path over pairs of consecutive moving steps (curvature).":
+        "連續兩個移動步的 |轉向| 除以其路徑長的平均（曲率）。",
+    "Circular mean of moving-step headings.": "移動步行進方向的圓形平均。",
+    "Mean resultant length of moving-step headings; 1 = perfectly straight bearing.":
+        "移動步行進方向的平均合成向量長度；1 = 完全直線前進。",
+    "Circular standard deviation of moving-step headings.": "移動步行進方向的圓形標準差。",
+    "Mean |heading change| between consecutive moving steps.": "連續移動步之間 |行進方向變化| 的平均。",
+    "Turn-angle SD": "轉向角標準差",
+    "SD of the signed heading change between consecutive moving steps.": "連續移動步之間帶正負號方向變化的標準差。",
+    "Bout structure": "游動段結構",
+    "Bout displacement": "游動段位移",
+    "Mean straight-line distance from the start to the end of a bout.": "游動段起點到終點直線距離的平均。",
+    "Bout peak speed": "游動段峰值速度",
+    "Mean of the highest step speed within each bout.": "每段游動中最高步速的平均。",
+    "Large-bout displacement (P90)": "大型游動段位移（P90）",
+    "90th percentile of bout displacement: how far the larger bouts carry the animal.":
+        "游動段位移的第 90 百分位數：較大的游動段能把動物帶多遠。",
+    "Large-bout peak speed (P90)": "大型游動段峰值速度（P90）",
+    "90th percentile of the per-bout peak speed.": "每段峰值速度的第 90 百分位數。",
+    "Inter-bout interval": "游動段間隔",
+    "Median time from one bout start to the next, when no detection gap lies between them.":
+        "相鄰兩段游動起點之間時間的中位數（兩者之間沒有偵測缺口時才計入）。",
+    "Inter-bout interval CV": "游動段間隔變異係數",
+    "Coefficient of variation of the inter-bout intervals.": "游動段間隔的變異係數。",
+    "Inter-bout burstiness": "游動段間隔爆發性",
+    "(SD - mean) / (SD + mean) of the inter-bout intervals; > 0 = bouts come in clusters.":
+        "游動段間隔的 (SD - 平均) / (SD + 平均)；> 0 = 游動成串出現。",
+    "Bout-to-bout reorientation": "段間轉向",
+    "Mean |change in bout heading| from one bout to the next.": "相鄰兩段游動之間 |方向變化| 的平均。",
+    "Reorientation bias": "段間轉向偏好",
+    "(positive - negative) / all bout-to-bout reorientations; with y pointing down the image, positive = clockwise on screen.":
+        "（正向 - 負向）/ 全部段間轉向；影像 y 軸向下時，正向 = 螢幕上順時針。",
+    "Bout heading concentration R": "游動段方向集中度 R",
+    "Mean resultant length of bout headings (start-to-end direction of each bout).":
+        "游動段方向（每段起點到終點的方向）的平均合成向量長度。",
+    "Turning-bout fraction": "轉向游動段比例",
+    "Share of reorientations between clearly displacing bouts that exceed the turn threshold.":
+        "明顯位移的游動段之間，段間轉向超過轉向門檻的比例。",
+    "Turn chaining": "轉向連續性",
+    "Of consecutive turn pairs, the share turning the same way; 0.5 = no chaining.":
+        "連續兩次轉向中，朝同一方向的比例；0.5 = 沒有連續性。",
+    "Turn laterality": "轉向側向性",
+    "|turns one way - turns the other way| / turns, between clearly displacing bouts; 0 = balanced.":
+        "明顯位移的游動段之間，|一側轉向數 - 另一側轉向數| / 轉向數；0 = 平衡。",
+    "Lag at which <cos(delta heading)> between moving steps falls to 1/e.":
+        "移動步之間 <cos(行進方向變化量)> 降至 1/e 時的時間延遲。",
+    "Directional correlation time x speed while moving.": "方向相關時間 × 移動時速度。",
+    "Mean pause duration, under its v1.2 name; same as mean_pause_duration.":
+        "平均停頓時間，沿用 v1.2 名稱；與 mean_pause_duration 相同。",
+    "SD of pause duration.": "停頓時間的標準差。",
+    "Share of valid recording time spent in moving steps.": "有效紀錄時間中處於移動步的比例。",
+    "Bout rate": "游動段頻率",
+    "Bouts (runs of consecutive moving steps) per unit of valid recording time.":
+        "每單位有效紀錄時間的游動段（連續移動步）數。",
+    "Median halt between bouts": "段間停頓中位數",
+    "Median duration of the pauses lying between two bouts, without a detection gap.":
+        "位於兩段游動之間、且沒有偵測缺口的停頓時間中位數。",
+    "Activity over time": "活動的時間變化",
+    "Late vs early activity": "後段相對前段活動",
+    "log((late + 0.005) / (early + 0.005)) of the fraction moving in the second vs first half of the recording.":
+        "紀錄後半段與前半段移動比例的 log((後 + 0.005) / (前 + 0.005))。",
+    "Activity variability over time": "活動的時間變異",
+    "CV across time bins (activity_bin, 60 s by default) of moving distance per valid time.":
+        "各時間區間（activity_bin，預設 60 秒）每單位有效時間移動距離的變異係數。",
+    "Longest rest": "最長靜止",
+    "Longest run of valid non-moving steps.": "連續有效非移動步的最長時間。",
+    "Long-rest fraction": "長時間靜止比例",
+    "Share of valid time spent in rests of at least long_rest_time (5 s by default).":
+        "有效時間中處於長度至少 long_rest_time（預設 5 秒）的靜止的比例。",
+    "Speed while moving, normalised by body length.": "以體長標準化的移動時速度。",
+    "Position in the well": "孔內位置",
+    "Time near the wall": "靠壁時間",
+    "Share of in-well detections in the outer ring that holds half the well area (r > 0.707 R).":
+        "孔內偵測點落在占孔面積一半的外環（r > 0.707 R）的比例。",
+    "Wall share while moving": "移動時靠壁比例",
+    "Share of moving steps whose midpoint lies in that outer ring.": "中點落在該外環的移動步比例。",
+    "Mean distance from well centre": "與孔中心的平均距離",
+    "Mean distance from the well centre, as a fraction of the well radius.": "與孔中心的平均距離，以孔半徑的比例表示。",
+    "Centre entries": "進入中心次數",
+    "Entries into the central disc (r < 0.5 R) per unit of valid time.": "每單位有效時間進入中央圓盤（r < 0.5 R）的次數。",
+    "Well coverage": "孔覆蓋率",
+    "Share of the well's grid cells visited at least once.": "孔內網格中至少到訪一次的比例。",
+    "Mean axial angle (0-90 deg) between body axis and direction of travel over moving steps.":
+        "移動步中體軸與行進方向之間軸向夾角（0-90 度）的平均。",
+    "Resting body length": "靜止時體長",
+    "Median major axis over resting frames.": "靜止影格中長軸的中位數。",
+    "Resting body width": "靜止時體寬",
+    "Median minor axis over resting frames.": "靜止影格中短軸的中位數。",
+    "Resting body area": "靜止時體面積",
+    "Median segmented area over resting frames.": "靜止影格中分割面積的中位數。",
+    "Resting aspect ratio": "靜止時長寬比",
+    "Median major / minor axis over resting frames.": "靜止影格中長軸 / 短軸的中位數。",
+    "Resting intensity": "靜止時亮度",
+    "Median mean intensity over resting frames.": "靜止影格中平均亮度的中位數。",
+    "Resting intensity SD": "靜止時亮度標準差",
+    "Median within-object intensity SD over resting frames.": "靜止影格中物件內亮度標準差的中位數。",
+    "Tracking quality": "追蹤品質",
+    "Despiked frames": "去尖峰影格",
+    "Share of detections replaced as single-frame jumps.": "被判定為單幀跳動而替換的偵測點比例。",
+    "Gap steps": "缺口步",
+    "Share of steps dropped because they span a detection gap.": "因跨越偵測缺口而被捨棄的步比例。",
+    "Detected fraction": "偵測比例",
+    "Detections / frames of the recording (its first to last frame over all tracks).":
+        "偵測點數 / 該紀錄的影格數（所有軌跡的第一到最後一個影格）。",
+    "Off-well detections": "孔外偵測點",
+    "Share of detections farther than 1.3 radii from the well centre.": "距孔中心超過 1.3 倍半徑的偵測點比例。",
+
+    "Minimum detected fraction": "最低偵測比例",
+    "Tracks detected in fewer frames of their recording than this share are left out. 0 keeps every track; 0.5 was used for larvae in wells.":
+        "在所屬紀錄中被偵測到的影格比例低於此值的軌跡會被排除。0 保留所有軌跡；孔盤中的幼魚使用 0.5。",
+    "Central fraction of ranked values kept when averaging the v1.2 metrics. 1.0 (the default) uses every value. The v1.2 setting, 0.6, keeps only resting jitter for an animal that moves less than a fifth of the time.":
+        "計算 v1.2 指標平均時保留的排序後中央比例。1.0（預設）使用所有數值。v1.2 的設定 0.6，對移動時間不到五分之一的動物只會留下靜止時的抖動。",
+    "Remove single-frame detection jumps": "移除單幀偵測跳動",
+    "A detection that jumps away and returns within one frame (A to B to A) is replaced by interpolation. Real movement does not return to its starting point within two frames.":
+        "偵測點在一幀內跳開又跳回（A 到 B 再回到 A）時，以內插取代。真實的移動不會在兩幀內回到起點。",
+    "Never take a step across a detection gap": "不跨越偵測缺口計算步",
+    "Positions on both sides of a missed frame are kept, but the jump between them is not used as a step, so a gap never becomes a fast movement, a turn or part of a bout.":
+        "缺幀兩側的位置都保留，但兩者之間的跳躍不當作一步，因此缺口不會變成快速移動、轉向或游動段的一部分。",
+    "Detect the movement threshold from the data": "由資料判定移動門檻",
+    "The threshold is the smallest step from which consecutive steps keep their direction (detection flicker reverses, real travel does not). Off: a fixed 1.5 pixel step, as in v1.2.":
+        "門檻為連續步開始維持方向的最小步長（偵測抖動會反向，真實移動不會）。關閉時：與 v1.2 相同，固定 1.5 像素。",
+    "One animal per circular well": "每個圓形孔一隻動物",
+    "Locates each well from the tracks of its recording and adds the position-in-the-well metrics: time near the wall, centre entries and coverage.":
+        "從同一紀錄的軌跡定位每個孔，並加入孔內位置指標：靠壁時間、進入中心次數與覆蓋率。",
 }
 
 # Short words that translate differently depending on where they appear.  In
