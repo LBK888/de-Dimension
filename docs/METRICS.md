@@ -313,7 +313,7 @@ $r_i = \lVert \mathbf p_i - \mathbf c\rVert / R$ (see 2.6). A detection is *in-w
 | `edge_frac_moving` | 0–1 | $\operatorname{mean}\{[(r_i+r_{i+1})/2 > 1/\sqrt2] : M_i,\ \text{both ends in-well}\}$ | ● ≥ $n_{\min}$ such steps |
 | `r_norm_mean` | 0–1 | $\operatorname{mean}\{r_i : \text{in-well}\}$ | ● |
 | `centre_entry_rate` | $1/T$ | $\#\{i : V_i,\ \neg C_i,\ C_{i+1}\} / T_V$, with $C_i$: $r_i < 0.5$ and in-well | ● ×60 for per minute when $T$ = s |
-| `well_coverage` | 0–1 | (cells visited by some $\mathbf p_i$ with $r_i \le 1$) / (cells whose centre lies within $R$) | ● square cells of side `coverage_cell` (default $D/16$), anchored at $\mathbf c$ |
+| `well_coverage` | 0–1 | (cells whose centre lies within $R$ that hold some $\mathbf p_i$ with $r_i \le 1$) / (cells whose centre lies within $R$) | ● square cells of side `coverage_cell` (default $D/16$), anchored at $\mathbf c$; a rim cell centred outside $R$ is not counted, so the value cannot exceed 1 |
 
 ### 3.13 Morphology and intensity
 

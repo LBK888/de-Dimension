@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -211,6 +212,9 @@ class FeatureDataset:
     replicate_column: str = "replicate"
     units: dict[str, str] = field(default_factory=dict)
     descriptions: dict[str, str] = field(default_factory=dict)
+    # how the metrics were computed (movement threshold, body-angle convention,
+    # tracks dropped); filled by metrics.compute_features, empty for a loaded table
+    track_settings: dict[str, Any] = field(default_factory=dict)
 
     @property
     def X(self) -> np.ndarray:
@@ -248,6 +252,7 @@ class FeatureDataset:
             replicate_column=self.replicate_column,
             units=dict(self.units),
             descriptions=dict(self.descriptions),
+            track_settings=dict(self.track_settings),
         )
 
 

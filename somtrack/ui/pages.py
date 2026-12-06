@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox,
                                QStackedWidget, QTabWidget, QTextBrowser,
                                QVBoxLayout, QWidget)
 
-from ..config import AnalysisConfig
+from ..config import AnalysisConfig, TrackConfig
 from ..i18n import join_clauses, join_list, render, tr
 from ..io_tables import (FeatureDataset, SpotDataset, build_feature_dataset,
                          build_spot_dataset, detect_spot_columns, load_table,
@@ -258,6 +258,9 @@ class SourcePage(Page):
             "between them is not used as a step, so a gap never becomes a "
             "movement, a turn or part of a bout."))
         form.addRow("", self.split_gaps)
+        # The box only switches gap splitting on and off; the span it allows
+        # (max_step_frames) comes from the loaded settings and is kept.
+        self._gap_frames = TrackConfig().max_step_frames
 
         self.auto_halt = QCheckBox(tr("Detect the movement threshold from the data"))
         self.auto_halt.setChecked(True)
@@ -447,6 +450,8 @@ class SourcePage(Page):
         self.trim.setValue(t.trim_fraction if t.use_trimmed_stats else 1.0)
         self.despike.setChecked(t.despike)
         self.split_gaps.setChecked(t.max_step_frames > 0)
+        if t.max_step_frames > 0:
+            self._gap_frames = t.max_step_frames
         self.auto_halt.setChecked(t.auto_halt_threshold)
         self.wells.setChecked(t.arena == "wells")
         self.smoothing.setValue(t.smoothing_window)
@@ -482,24 +487,7 @@ class SourcePage(Page):
                 self.state.spots = build_spot_dataset(files, cm, groups, reps)
                 self.state.features = None
             self._committed = inputs
-
-            t = cfg.track
-            t.pixel_size = self.pixel_size.value()
-            t.length_unit = self.length_unit.currentText()
-            t.frame_interval = self.frame_interval.value()
-            t.time_unit = self.time_unit.currentText()
-            t.coords_are_calibrated = self.calibrated.isChecked()
-            t.times_are_calibrated = self.calibrated.isChecked()
-            t.min_spots = self.min_spots.value()
-            t.min_detected_fraction = self.min_detected.value()
-            t.use_trimmed_stats = self.trim.value() < 1.0
-            if t.use_trimmed_stats:
-                t.trim_fraction = self.trim.value()
-            t.despike = self.despike.isChecked()
-            t.max_step_frames = 1 if self.split_gaps.isChecked() else 0
-            t.auto_halt_threshold = self.auto_halt.isChecked()
-            t.arena = "wells" if self.wells.isChecked() else "none"
-            t.smoothing_window = self.smoothing.value()
+            self.write_track_settings(cfg.track)
 
             cols = set(self.state.spots.frame.columns)
             from ..metrics import available_metrics
@@ -517,6 +505,29 @@ class SourcePage(Page):
             )
             self.state.spots = None
             self.state.available_metrics = []
+
+    def write_track_settings(self, t: TrackConfig) -> None:
+        """Copy the track settings shown on this page into ``t``.
+
+        Settings the page does not show, and the gap span behind the on/off
+        gap box, are left as loaded.
+        """
+        t.pixel_size = self.pixel_size.value()
+        t.length_unit = self.length_unit.currentText()
+        t.frame_interval = self.frame_interval.value()
+        t.time_unit = self.time_unit.currentText()
+        t.coords_are_calibrated = self.calibrated.isChecked()
+        t.times_are_calibrated = self.calibrated.isChecked()
+        t.min_spots = self.min_spots.value()
+        t.min_detected_fraction = self.min_detected.value()
+        t.use_trimmed_stats = self.trim.value() < 1.0
+        if t.use_trimmed_stats:
+            t.trim_fraction = self.trim.value()
+        t.despike = self.despike.isChecked()
+        t.max_step_frames = self._gap_frames if self.split_gaps.isChecked() else 0
+        t.auto_halt_threshold = self.auto_halt.isChecked()
+        t.arena = "wells" if self.wells.isChecked() else "none"
+        t.smoothing_window = self.smoothing.value()
 
 
 def _none(text: str):

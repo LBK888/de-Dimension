@@ -420,6 +420,29 @@ def test_loaded_settings_appear_in_the_controls(qapp, tmp_path, monkeypatch):
     assert w.export_page.dpi.value() == 300
 
 
+def test_a_loaded_gap_span_survives_the_source_page(qapp):
+    """The page has only an on/off box for gap splitting; it must not reset a
+    loaded max_step_frames of 3 to 1."""
+    from somtrack.config import TrackConfig
+    from somtrack.ui.main_window import MainWindow
+
+    w = MainWindow()
+    page = w.source_page
+    cfg = AnalysisConfig()
+    cfg.track.max_step_frames = 3
+    page.load_config(cfg)
+
+    t = TrackConfig()
+    page.write_track_settings(t)
+    assert t.max_step_frames == 3
+    page.split_gaps.setChecked(False)
+    page.write_track_settings(t)
+    assert t.max_step_frames == 0
+    page.split_gaps.setChecked(True)
+    page.write_track_settings(t)
+    assert t.max_step_frames == 3
+
+
 # ==========================================================================
 # Dark mode and hover help
 # ==========================================================================
