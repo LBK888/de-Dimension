@@ -93,7 +93,7 @@ A step is valid only when $1 \le f_{i+1}-f_i \le g$. With $g = 1$, every missed 
 * Nothing is interpolated across a gap. The despiker only acts on three consecutive frames.
 * Lag-based metrics (MSD, autocorrelation times) place the values on a frame grid, so a pair that spans a gap is compared at its true time separation.
 
-$g = 0$ switches the check off. That is the 3.1 behaviour, in which the jump across a gap became one long and fast step.
+$g = 0$ switches the check off. That is the 3.1 behaviour: the jump across a gap is one step, whose speed is the mean over the gap and whose direction is the straight line between the two detections, and it enters the direction, turn, pause and bout statistics like any other step.
 
 ### 2.4 Movement threshold $v^*$
 
@@ -367,7 +367,7 @@ a well, this has three consequences.
 
 1. **Trimming removed the movement.** The central-60 % trim keeps the 20th–80th percentile of the ranked values. When an animal moves in fewer than a fifth of its steps, every moving step lies above the 80th percentile. The trimmed "mean speed" is then the size of the detection jitter at rest, not a speed of swimming. Its SD and the halt statistics shrink in the same way. Trimming is now off, and the movement-based metrics separate the two regimes instead (`fraction_moving`, `distance_rate`, `speed_moving_mean`).
 2. **A still frame had a direction.** $\operatorname{atan2}(0, 0) = 0$, so every frame without movement entered the heading statistics as "east", and the next real step as a turn from east. Headings and turns now exist only for moving steps.
-3. **Gaps and flicker looked like movement.** A step across a missed detection is as long as the distance covered during the gap, but it was divided by one frame interval. A single wrong detection (A → B → A) produced two fast steps and two 180° turns. Both are now removed before any metric (2.2, 2.3).
+3. **Gaps and flicker were treated as measured steps.** A step across missed detections was used as one step: its speed was the mean over the gap, its direction the straight line between the two detections, and it entered the turn, pause and bout statistics like any other step. A single wrong detection (A → B → A) produced two fast steps and two 180° turns. Both are now handled before any metric (2.2, 2.3).
 
 The movement threshold is chosen from the data (2.4), because a fixed 1.5 px step does not transfer between magnifications. On larval recordings at about 0.1 mm per pixel and 12.5 fps, the turn-coherence rule gives 1 px. The signed means (`avg_acce`, `avg_angv`, `avg_angacc`) stay available. They are no longer in the Recommended set, because they are close to zero by construction.
 
