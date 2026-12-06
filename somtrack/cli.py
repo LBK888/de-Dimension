@@ -15,7 +15,7 @@ import glob
 import sys
 from pathlib import Path
 
-from .config import AnalysisConfig
+from .config import AnalysisConfig, TrackConfig
 
 
 def _expand(patterns: list[str]) -> list[str]:
@@ -49,7 +49,21 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--frame-interval", type=float, default=0.1)
     run.add_argument("--time-unit", default="s")
     run.add_argument("--min-spots", type=int, default=20)
-    run.add_argument("--trim", type=float, default=0.6, help="robust trim fraction")
+    run.add_argument("--trim", type=float, default=None,
+                     help="robust trim fraction for the v1.2 metrics (default 1.0 = no trim)")
+    run.add_argument("--legacy-track", action="store_true",
+                     help="track settings of SOMTrack 3.1: trimmed, no despiking, steps "
+                          "across gaps, headings on every step")
+    run.add_argument("--no-despike", action="store_true",
+                     help="keep single-frame detection jumps")
+    run.add_argument("--steps-across-gaps", action="store_true",
+                     help="take a step between detections on either side of a gap")
+    run.add_argument("--arena", choices=["none", "wells"], default=None,
+                     help="'wells': one animal per circular well; adds the well metrics")
+    run.add_argument("--well-diameter", type=float, default=None,
+                     help="well diameter in the length unit (default: estimated)")
+    run.add_argument("--min-detected", type=float, default=None,
+                     help="drop tracks detected in fewer than this share of frames")
     run.add_argument("--som", default="batch",
                      choices=["batch", "supervised", "relevance", "online", "growing"])
     run.add_argument("--epochs", type=int, default=200)
@@ -180,13 +194,27 @@ def cmd_run(args) -> int:
     from . import pipeline
 
     cfg = AnalysisConfig.from_json(args.config) if args.config else AnalysisConfig()
+    if args.legacy_track:
+        cfg.track = TrackConfig.legacy_defaults()
     t = cfg.track
     t.pixel_size = args.pixel_size
     t.length_unit = args.length_unit
     t.frame_interval = args.frame_interval
     t.time_unit = args.time_unit
     t.min_spots = args.min_spots
-    t.trim_fraction = args.trim
+    if args.trim is not None:
+        t.use_trimmed_stats = args.trim < 1.0
+        t.trim_fraction = args.trim
+    if args.no_despike:
+        t.despike = False
+    if args.steps_across_gaps:
+        t.max_step_frames = 0
+    if args.arena is not None:
+        t.arena = args.arena
+    if args.well_diameter is not None:
+        t.well_diameter = args.well_diameter
+    if args.min_detected is not None:
+        t.min_detected_fraction = args.min_detected
 
     cfg.preprocess.scaler = args.scaler
     s = cfg.som

@@ -226,22 +226,54 @@ class SourcePage(Page):
             "Tracks with fewer detected points than this are left out: a very "
             "short track gives unreliable metrics."))
 
+        self.min_detected = QDoubleSpinBox()
+        self.min_detected.setRange(0.0, 1.0)
+        self.min_detected.setSingleStep(0.05)
+        self.min_detected.setValue(0.0)
+        add_row(form, tr("Minimum detected fraction"), self.min_detected, tr(
+            "Tracks detected in fewer frames of their recording than this share "
+            "are left out. 0 keeps every track; 0.5 was used for larvae in wells."))
+
         self.trim = QDoubleSpinBox()
         self.trim.setRange(0.1, 1.0)
         self.trim.setSingleStep(0.05)
-        self.trim.setValue(0.6)
+        self.trim.setValue(1.0)
         add_row(form, tr("Robust trim fraction"), self.trim, tr(
-            "Central fraction of ranked values kept when averaging (the v1.2 decile "
-            "filter). 1.0 uses every value. Trimming resists tracking glitches but "
-            "biases the reported SD downwards."))
+            "Central fraction of ranked values kept when averaging the v1.2 metrics. "
+            "1.0 (the default) uses every value. The v1.2 setting, 0.6, keeps only "
+            "resting jitter for an animal that moves less than a fifth of the time."))
 
-        self.auto_halt = QCheckBox(tr("Detect the pause threshold from the speed "
-                                      "histogram"))
+        self.despike = QCheckBox(tr("Remove single-frame detection jumps"))
+        self.despike.setChecked(True)
+        set_tip(self.despike, tr(
+            "A detection that jumps away and returns within one frame (A to B to A) "
+            "is replaced by interpolation. Real movement does not return to its "
+            "starting point within two frames."))
+        form.addRow("", self.despike)
+
+        self.split_gaps = QCheckBox(tr("Never take a step across a detection gap"))
+        self.split_gaps.setChecked(True)
+        set_tip(self.split_gaps, tr(
+            "Positions on both sides of a missed frame are kept, but the jump "
+            "between them is not used as a step, so a gap never becomes a fast "
+            "movement, a turn or part of a bout."))
+        form.addRow("", self.split_gaps)
+
+        self.auto_halt = QCheckBox(tr("Detect the movement threshold from the data"))
         self.auto_halt.setChecked(True)
         set_tip(self.auto_halt, tr(
-            "v1.2 used a fixed 1.5 pixel step, which does not transfer between "
-            "magnifications. This splits the bimodal speed distribution instead."))
+            "The threshold is the smallest step from which consecutive steps keep "
+            "their direction (detection flicker reverses, real travel does not). "
+            "Off: a fixed 1.5 pixel step, as in v1.2."))
         form.addRow("", self.auto_halt)
+
+        self.wells = QCheckBox(tr("One animal per circular well"))
+        self.wells.setChecked(False)
+        set_tip(self.wells, tr(
+            "Locates each well from the tracks of its recording and adds the "
+            "position-in-the-well metrics: time near the wall, centre entries "
+            "and coverage."))
+        form.addRow("", self.wells)
 
         self.smoothing = QSpinBox()
         self.smoothing.setRange(0, 51)
@@ -411,8 +443,12 @@ class SourcePage(Page):
         self.time_unit.setCurrentText(t.time_unit)
         self.calibrated.setChecked(t.coords_are_calibrated)
         self.min_spots.setValue(t.min_spots)
-        self.trim.setValue(t.trim_fraction)
+        self.min_detected.setValue(t.min_detected_fraction)
+        self.trim.setValue(t.trim_fraction if t.use_trimmed_stats else 1.0)
+        self.despike.setChecked(t.despike)
+        self.split_gaps.setChecked(t.max_step_frames > 0)
         self.auto_halt.setChecked(t.auto_halt_threshold)
+        self.wells.setChecked(t.arena == "wells")
         self.smoothing.setValue(t.smoothing_window)
 
     def _inputs(self) -> tuple:
@@ -425,7 +461,9 @@ class SourcePage(Page):
                 self.frame_interval.value(), self.time_unit.currentText(),
                 self.calibrated.isChecked(), self.min_spots.value(),
                 self.trim.value(), self.auto_halt.isChecked(),
-                self.smoothing.value())
+                self.smoothing.value(), self.min_detected.value(),
+                self.despike.isChecked(), self.split_gaps.isChecked(),
+                self.wells.isChecked())
 
     def commit(self) -> None:
         cfg = self.state.config
@@ -453,9 +491,14 @@ class SourcePage(Page):
             t.coords_are_calibrated = self.calibrated.isChecked()
             t.times_are_calibrated = self.calibrated.isChecked()
             t.min_spots = self.min_spots.value()
-            t.trim_fraction = self.trim.value()
+            t.min_detected_fraction = self.min_detected.value()
             t.use_trimmed_stats = self.trim.value() < 1.0
+            if t.use_trimmed_stats:
+                t.trim_fraction = self.trim.value()
+            t.despike = self.despike.isChecked()
+            t.max_step_frames = 1 if self.split_gaps.isChecked() else 0
             t.auto_halt_threshold = self.auto_halt.isChecked()
+            t.arena = "wells" if self.wells.isChecked() else "none"
             t.smoothing_window = self.smoothing.value()
 
             cols = set(self.state.spots.frame.columns)

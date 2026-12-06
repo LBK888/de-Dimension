@@ -72,6 +72,16 @@ pip install -r requirements.txt
 python -m somtrack            # desktop app
 ```
 
+### New in 3.2
+
+Track metrics are computed from cleaned coordinates: single-frame detection
+jumps are removed, no step crosses a detection gap, the movement threshold is
+found from the data, and headings come from moving steps only. Trimmed
+statistics are off by default. New families cover bout structure, activity
+over time, position in the well, the resting body and tracking quality, for
+116 metrics in all, each with its formula in [docs/METRICS.md](docs/METRICS.md).
+`TrackConfig.legacy_defaults()` reproduces 3.1 tables.
+
 ### New in 3.0
 
 | | |
@@ -107,21 +117,36 @@ identical.
 
 ## What it computes
 
-77 metrics across nine families. Every one carries a unit, a one-line
+116 metrics across fourteen families. Every one carries a unit, a one-line
 description and its input requirements; the UI hides metrics whose input
-columns are missing from your table.
+columns are missing from your table. **Every metric is written out with its
+formula in [docs/METRICS.md](docs/METRICS.md)** (Chinese:
+[docs/METRICS_TW.md](docs/METRICS_TW.md)).
+
+Before any metric, each track is cleaned (3.2): single-frame detection jumps
+(A -> B -> A) are removed, no step is ever taken across a detection gap, the
+movement threshold is found from the data (the smallest step from which
+consecutive steps keep their direction), and headings and turns come from
+moving steps only, so a still frame no longer reads as a heading of 0 deg.
+The central-60 % trim of v1.2 is off by default. `TrackConfig.legacy_defaults()`
+(or `--legacy-track`) restores the 3.1 behaviour.
 
 | Family | Examples |
 |---|---|
-| Basic kinematics | mean/SD speed, acceleration, path length |
-| Angular / directional | turning rate, meander, **circular** mean heading, resultant length R, Rayleigh p, turn entropy, turn kurtosis, left/right bias |
+| Basic kinematics | distance per time, speed while moving, mean absolute acceleration; v1.2 mean/SD speed and acceleration, path length |
+| Angular / directional | turn angle and its SD between moving steps, meander, **circular** mean heading, resultant length R, Rayleigh p, turn entropy, turn kurtosis |
+| Bout structure | bout displacement and peak speed (mean and P90), inter-bout interval median/CV/burstiness, bout-to-bout reorientation and its bias, turn fraction, turn chaining, laterality |
 | Path geometry | straightness, sinuosity, radius of gyration, convex hull area, exploration ratio, Katz fractal dimension |
 | Diffusion | MSD anomalous exponent α, generalised diffusion coefficient, fit R² |
 | Persistence & memory | directional correlation time, persistence length, speed Hurst exponent (DFA) |
-| Intermittency (CTRW) | fraction moving, stop frequency, run/pause durations, burstiness B, memory coefficient |
+| Intermittency (CTRW) | fraction moving, bout rate, run/pause durations, median halt between bouts, burstiness B, memory coefficient |
+| Activity over time | late vs early activity, variability across time bins, longest rest, long-rest fraction |
 | Speed distribution | peak speed, CV, skewness, RMS acceleration, RMS jerk |
 | Oscillation & biophysics | beat frequency and spectral purity, lateral amplitude, **Strouhal number**, **Reynolds number**, speed in body lengths |
-| Morphology / intensity | area, ellipse axes, aspect ratio and its CV, **axial** body orientation, yaw drift, intensity, focus index |
+| Position | relative mean X/Y, XY dispersion |
+| Position in the well | time near the wall (also while moving), mean distance from the centre, centre entries, well coverage (`arena = "wells"`) |
+| Morphology / intensity | area, ellipse axes, aspect ratio and its CV, **axial** body orientation, yaw drift, intensity, focus index, body size and intensity at rest |
+| Tracking quality | despiked frames, gap steps, detected fraction, off-well detections (for filtering, not selected by default) |
 
 Metrics that existed in v1.2 are tagged `(v1.2)` in the UI, and the
 **v1.2 legacy set** preset reproduces exactly that list for direct comparison.
@@ -549,6 +574,7 @@ somtrack/
   i18n.py         interface language, and sentences that carry their own translation
   locales/        translation catalogues (zh_TW.py: Traditional Chinese)
   io_tables.py    loading, column auto-detection, dataset assembly
+  cleaning.py     despiking, detection gaps, movement threshold, well geometry
   metrics.py      the metric registry and the per-track kinematics engine
   preprocess.py   scaling, NaN policy, collinearity pruning
   som.py          lattice, five SOM variants, quality indices, parallel scan
