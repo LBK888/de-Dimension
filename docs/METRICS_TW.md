@@ -309,7 +309,7 @@ $r_i = \lVert \mathbf p_i - \mathbf c\rVert / R$（見 2.6）。$r_i \le 1.3$ �
 | `edge_frac_moving` | 0–1 | $\operatorname{mean}\{[(r_i+r_{i+1})/2 > 1/\sqrt2] : M_i,\ \text{兩端皆在孔內}\}$ | ● 至少 $n_{\min}$ 步 |
 | `r_norm_mean` | 0–1 | $\operatorname{mean}\{r_i : \text{孔內}\}$ | ● |
 | `centre_entry_rate` | $1/T$ | $\#\{i : V_i,\ \neg C_i,\ C_{i+1}\} / T_V$，$C_i$：$r_i < 0.5$ 且在孔內 | ● $T$ 為秒時，乘以 60 即為每分鐘 |
-| `well_coverage` | 0–1 | （被 $r_i \le 1$ 的 $\mathbf p_i$ 到訪過的格子數）/（格子中心位於 $R$ 以內的格子數） | ● 邊長為 `coverage_cell`（預設 $D/16$）的正方格，以 $\mathbf c$ 為原點 |
+| `well_coverage` | 0–1 | （格子中心位於 $R$ 以內、且有 $r_i \le 1$ 的 $\mathbf p_i$ 落入的格子數）/（格子中心位於 $R$ 以內的格子數） | ● 邊長為 `coverage_cell`（預設 $D/16$）的正方格，以 $\mathbf c$ 為原點；中心位於 $R$ 以外的邊緣格子不計入，因此數值不會超過 1 |
 
 ### 3.13 形態與亮度
 

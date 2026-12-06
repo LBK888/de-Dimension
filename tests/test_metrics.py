@@ -232,6 +232,17 @@ def test_well_metrics_on_a_circle():
     assert 0 < r["well_coverage"] < 0.5
 
 
+def test_a_fully_explored_well_has_coverage_one():
+    # a fine raster over the whole disc also reaches the rim cells whose centre
+    # lies outside R; they are not cells of the well and must not be counted
+    g = np.arange(-10.0, 10.0001, 0.2)
+    gx, gy = np.meshgrid(g, g)
+    keep = np.hypot(gx, gy) <= 10.0
+    sub = _track(50 + gx[keep], 50 + gy[keep])
+    r = _metrics(sub, _cfg(arena="wells", despike=False), well=(50.0, 50.0, 10.0, "test"))
+    assert r["well_coverage"] == pytest.approx(1.0)
+
+
 def test_well_geometry_recovers_a_plate_layout():
     rng = np.random.default_rng(0)
     centres = [(cx, cy) for cx in (20.0, 45.0, 70.0) for cy in (20.0, 45.0)]
@@ -261,6 +272,10 @@ def test_compute_features_reports_its_track_settings():
     assert s["method"] in ("turn coherence", "otsu (turn coherence found none)", "otsu")
     assert s["tracks_out"] == 6 and "speed" in s
     assert "fraction_moving" in ds.feature_names
+
+    part = ds.subset(np.arange(len(ds.frame)) < 3)
+    assert len(part.frame) == 3 and part.track_settings == s
+    assert part.track_settings is not s
 
 
 def test_min_detected_fraction_drops_sparse_tracks():

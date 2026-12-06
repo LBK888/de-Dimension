@@ -914,7 +914,10 @@ def _well_metrics(k: TrackKinematics, cfg: TrackConfig, r: dict, valid: np.ndarr
     inside = rr <= 1.0
     ix = np.floor((k.x[inside] - cx) / cell).astype(np.int64)
     iy = np.floor((k.y[inside] - cy) / cell).astype(np.int64)
-    visited = len(set(zip(ix.tolist(), iy.tolist())))
+    cells = np.unique(np.stack([ix, iy], axis=1), axis=0) if ix.size else np.empty((0, 2))
+    # the well's cells are those whose centre lies within R; a rim cell reached
+    # from inside the well but centred outside it is not one of them
+    visited = int((np.hypot((cells[:, 0] + 0.5) * cell, (cells[:, 1] + 0.5) * cell) <= R).sum())
     kk = int(np.ceil(R / cell)) + 1
     gi, gj = np.meshgrid(np.arange(-kk, kk), np.arange(-kk, kk))
     total = int((np.hypot((gi + 0.5) * cell, (gj + 0.5) * cell) <= R).sum())
@@ -1151,8 +1154,15 @@ def compute_features(
     # a metric whose inputs were entirely missing is all-NaN: drop it silently
     feature_names = [n for n in feature_names if out[n].notna().any()]
 
+    settings = rec.summary()
+    settings["tracks_in"] = total
+    settings["tracks_out"] = len(rows)
+    settings["dropped_low_detection"] = n_low
+    if "turn_table" in rec.threshold_info:
+        settings["turn_table"] = rec.threshold_info["turn_table"]
+
     meta = ["sample", "uid", "group", "replicate", "source"]
-    ds = FeatureDataset(
+    return FeatureDataset(
         frame=out[meta + feature_names],
         feature_names=feature_names,
         id_column="sample",
@@ -1160,15 +1170,8 @@ def compute_features(
         replicate_column="replicate",
         units={n: METRICS[n].formatted_unit(cfg.length_unit, cfg.time_unit) for n in feature_names},
         descriptions={n: METRICS[n].description for n in feature_names},
+        track_settings=settings,
     )
-    settings = rec.summary()
-    settings["tracks_in"] = total
-    settings["tracks_out"] = len(rows)
-    settings["dropped_low_detection"] = n_low
-    if "turn_table" in rec.threshold_info:
-        settings["turn_table"] = rec.threshold_info["turn_table"]
-    ds.track_settings = settings
-    return ds
 
 
 __all__ = [
