@@ -255,7 +255,7 @@ class SourcePage(Page):
         self.split_gaps.setChecked(True)
         set_tip(self.split_gaps, tr(
             "Positions on both sides of a missed frame are kept, but the jump "
-            "between them is not used as a step, so a gap never becomes a fast "
+            "between them is not used as a step, so a gap never becomes a "
             "movement, a turn or part of a bout."))
         form.addRow("", self.split_gaps)
 

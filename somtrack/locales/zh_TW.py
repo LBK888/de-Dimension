@@ -1920,8 +1920,8 @@ MESSAGES: dict[str, str] = {
     "A detection that jumps away and returns within one frame (A to B to A) is replaced by interpolation. Real movement does not return to its starting point within two frames.":
         "偵測點在一幀內跳開又跳回（A 到 B 再回到 A）時，以內插取代。真實的移動不會在兩幀內回到起點。",
     "Never take a step across a detection gap": "不跨越偵測缺口計算步",
-    "Positions on both sides of a missed frame are kept, but the jump between them is not used as a step, so a gap never becomes a fast movement, a turn or part of a bout.":
-        "缺幀兩側的位置都保留，但兩者之間的跳躍不當作一步，因此缺口不會變成快速移動、轉向或游動段的一部分。",
+    "Positions on both sides of a missed frame are kept, but the jump between them is not used as a step, so a gap never becomes a movement, a turn or part of a bout.":
+        "缺幀兩側的位置都保留，但兩者之間的跳躍不當作一步，因此缺口不會變成移動、轉向或游動段的一部分。",
     "Detect the movement threshold from the data": "由資料判定移動門檻",
     "The threshold is the smallest step from which consecutive steps keep their direction (detection flicker reverses, real travel does not). Off: a fixed 1.5 pixel step, as in v1.2.":
         "門檻為連續步開始維持方向的最小步長（偵測抖動會反向，真實移動不會）。關閉時：與 v1.2 相同，固定 1.5 像素。",
