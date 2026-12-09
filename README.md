@@ -95,7 +95,7 @@ default), and map quality adds trustworthiness and continuity.
 Fixes: the Rayleigh test used *N R̄²* where Zar's formula has *N R̄*, which made
 `rayleigh_p` far too large; the number of distinct label arrangements, which
 sets the smallest attainable permutation p, was counted as *k!* instead of a
-multinomial; a design that cannot reach p < 0.05 now says so instead of "no
+multinomial with interchangeable group names divided out; a design that cannot reach p < 0.05 now says so instead of "no
 detectable difference"; the PERMDISP sentence no longer reads a non-significant
 result as equal spread; the SOM scan is scored by trustworthiness (quantisation
 error falls whenever nodes are added, so it always chose the largest map); and

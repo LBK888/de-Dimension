@@ -238,14 +238,16 @@ def test_effective_permutations_count_distinct_assignments():
     from somtrack.stats.blocks import effective_permutations, p_floor
 
     y = np.array([0, 0, 1, 1])
-    assert effective_permutations(y, analyse_blocks(y, None)) == 6     # not 4! = 24
+    assert effective_permutations(y, analyse_blocks(y, None)) == 3     # 4!/(2!2!) / 2 swaps
+    y = np.array([0, 0, 1, 1, 1])
+    assert effective_permutations(y, analyse_blocks(y, None)) == 10    # unequal sizes: no swap
 
     y = np.repeat([0, 1], 6)                                            # 2 dishes per group
     reps = np.repeat(np.arange(4), 3)
     st = analyse_blocks(y, reps)
     assert st.design == "nested"
-    assert effective_permutations(y, st) == 6                           # 4!/(2!2!)
-    assert p_floor(6, 999) == pytest.approx(1 / 6)
+    assert effective_permutations(y, st) == 3                           # 4!/(2!2!) / 2
+    assert p_floor(3, 999) == pytest.approx(1 / 3)
     assert p_floor(10 ** 9, 999) == pytest.approx(1 / 1000)
 
 
