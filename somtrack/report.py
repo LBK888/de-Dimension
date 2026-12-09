@@ -326,6 +326,13 @@ def _som_section(rep: Report, result) -> None:
                            for k, v in result.quality.items()
                            if isinstance(v, (int, float)))
         s.add(Text("Map quality: {values}", values=values))
+        m = int(result.quality.get("neighbourhood_samples", 0) or 0)
+        n = int(som.bmu.size)
+        if 0 < m < n:
+            s.add(Text("Trustworthiness and continuity were estimated on a fixed "
+                       "random subsample of {m} of the {n} samples, because the "
+                       "exact computation needs memory that grows with the square "
+                       "of the sample count.", m=m, n=n))
     nc = getattr(result, "node_clusters", None)
     if nc is not None and nc.best_k:
         s.add(Text("The codebook was divided into {k} behavioural clusters by "

@@ -131,12 +131,7 @@ def coordinate_steps(settings: dict | None) -> list[ProcessingStep]:
                  "the frames were consecutive."),
             applied=False))
 
-    w = int(settings.get("smoothing_window", 0) or 0)
-    if w > 0:
-        out.append(ProcessingStep(
-            "smoothing", S, "Smoothing",
-            Text("Coordinates were smoothed with a Savitzky-Golay filter over {w} "
-                 "frames.", w=w)))
+    out += _smoothing_steps(settings)
 
     if settings.get("use_trimmed_stats", False):
         out.append(ProcessingStep(
@@ -145,12 +140,7 @@ def coordinate_steps(settings: dict | None) -> list[ProcessingStep]:
                  "the values of each track.",
                  pct=float(settings.get("trim_fraction", 0.6)))))
 
-    margin = float(settings.get("drop_edge_margin", 0.0) or 0.0)
-    if margin > 0:
-        out.append(ProcessingStep(
-            "edge", S, "Image edge",
-            Text("Detections within {m:g} pixels of the image edge were removed.",
-                 m=margin)))
+    out += _edge_steps(settings)
 
     n_in = int(settings.get("tracks_in", 0) or 0)
     n_short = int(settings.get("dropped_short", 0) or 0)
@@ -172,6 +162,64 @@ def coordinate_steps(settings: dict | None) -> list[ProcessingStep]:
                  min_spots=min_spots, low=n_low,
                  frac=float(settings.get("min_detected_fraction", 0.0) or 0.0))))
     return out
+
+
+def _smoothing_steps(settings: dict) -> list[ProcessingStep]:
+    """Smoothing as it was applied: a window below 5 frames, or a track no
+    longer than the window, is left unsmoothed (see cleaning.smoothing_window)."""
+    S = STAGE_COORDS
+    w_set = int(settings.get("smoothing_window", 0) or 0)
+    if w_set <= 0:
+        return []
+    w = int(settings.get("smoothing_window_used", 0) or 0)
+    if w <= 0:
+        return [ProcessingStep(
+            "smoothing", S, "Smoothing",
+            Text("A smoothing window of {w} frames was set, but smoothing needs at "
+                 "least 5 frames, so the coordinates were used as recorded.", w=w_set),
+            applied=False)]
+    k = int(settings.get("n_smoothed_tracks", 0) or 0)
+    total = int(settings.get("tracks_out", 0) or 0)
+    if k == 0:
+        return [ProcessingStep(
+            "smoothing", S, "Smoothing",
+            Text("Switched on (a window of {w} frames), but no track was longer than "
+                 "the window, so none was smoothed.", w=w),
+            applied=False)]
+    if k >= total:
+        detail = Text("Coordinates were smoothed with a Savitzky-Golay filter over {w} "
+                      "frames.", w=w)
+    else:
+        detail = Text("Coordinates of {k} of {total} tracks were smoothed with a "
+                      "Savitzky-Golay filter over {w} frames; the {rest} tracks no "
+                      "longer than the window were used as recorded.",
+                      k=k, total=total, w=w, rest=total - k)
+    return [ProcessingStep("smoothing", S, "Smoothing", detail)]
+
+
+def _edge_steps(settings: dict) -> list[ProcessingStep]:
+    """Edge trimming as it was applied: it needs the image size."""
+    S = STAGE_COORDS
+    margin = float(settings.get("drop_edge_margin", 0.0) or 0.0)
+    if margin <= 0:
+        return []
+    if not settings.get("edge_margin_active", False):
+        return [ProcessingStep(
+            "edge", S, "Image edge",
+            Text("An edge margin of {m:g} pixels was set, but the image width and "
+                 "height were not given, so no detection was removed.", m=margin),
+            applied=False)]
+    n = int(settings.get("n_edge_removed", 0) or 0)
+    if n == 0:
+        return [ProcessingStep(
+            "edge", S, "Image edge",
+            Text("Switched on, but no detection lay within {m:g} pixels of the image "
+                 "edge.", m=margin),
+            applied=False)]
+    return [ProcessingStep(
+        "edge", S, "Image edge",
+        Text("{n} detections within {m:g} pixels of the image edge were removed.",
+             n=n, m=margin))]
 
 
 def build_record(features, prep) -> ProcessingRecord:

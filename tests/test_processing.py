@@ -170,6 +170,44 @@ def test_switched_off_cleaning_is_listed_as_not_applied():
     assert not steps["gaps"].applied
 
 
+def _steps(cfg: TrackConfig, spots=None) -> dict:
+    ds = compute_features(spots if spots is not None else _spots(), cfg)
+    return {st.key: st for st in coordinate_steps(ds.track_settings)}
+
+
+def test_smoothing_is_recorded_as_it_ran():
+    _quiet()
+    base = dict(pixel_size=1.0, frame_interval=1.0)
+    s = _steps(TrackConfig(smoothing_window=3, **base))["smoothing"]
+    assert not s.applied and "at least 5 frames" in str(s.detail)
+    s = _steps(TrackConfig(smoothing_window=6, **base))["smoothing"]     # made odd
+    assert s.applied and "over 7 frames" in str(s.detail)
+    # the 5-detection track is kept but is not longer than the window
+    s = _steps(TrackConfig(smoothing_window=7, min_spots=3, **base))["smoothing"]
+    assert s.applied and "8 of 9 tracks" in str(s.detail)
+    s = _steps(TrackConfig(smoothing_window=399, **base))["smoothing"]
+    assert not s.applied and "none was smoothed" in str(s.detail)
+    assert "smoothing" not in _steps(TrackConfig(**base))
+
+
+def test_edge_trimming_is_recorded_as_it_ran():
+    _quiet()
+    base = dict(pixel_size=1.0, frame_interval=1.0)
+    sp = _spots()
+    sp.frame["x"] += 10.0                 # x from about 10 to 130, y about 50
+    sp.frame["y"] += 50.0
+    e = _steps(TrackConfig(drop_edge_margin=12.0, **base), sp)["edge"]
+    assert not e.applied and "were not given" in str(e.detail)
+    size = dict(image_width=200.0, image_height=100.0)
+    ds = compute_features(sp, TrackConfig(drop_edge_margin=12.0, **size, **base))
+    n = ds.track_settings["n_edge_removed"]
+    assert n > 0
+    e = {st.key: st for st in coordinate_steps(ds.track_settings)}["edge"]
+    assert e.applied and str(n) in str(e.detail)
+    e = _steps(TrackConfig(drop_edge_margin=1.0, **size, **base), sp)["edge"]
+    assert not e.applied and "no detection lay within" in str(e.detail)
+
+
 def test_a_loaded_table_says_its_cleaning_is_unknown():
     steps = coordinate_steps({})
     assert len(steps) == 1 and steps[0].key == "loaded_table" and not steps[0].applied
@@ -186,13 +224,17 @@ def test_record_headline_and_table():
     assert not ProcessingRecord().processed
 
 
-def test_record_reaches_the_report_and_the_tables(tmp_path):
+def test_record_reaches_the_report_and_the_tables(tmp_path, monkeypatch):
     _quiet()
     matplotlib = pytest.importorskip("matplotlib")
     matplotlib.use("Agg")
     from somtrack import pipeline
+    from somtrack import som as som_mod
     from somtrack.config import AnalysisConfig
     from somtrack.report import build_report, render_markdown
+
+    # 72 samples, scored on a subsample of 40 so the report has to say so
+    monkeypatch.setattr(som_mod, "NEIGHBOURHOOD_MAX_SAMPLES", 40)
 
     cfg = AnalysisConfig()
     cfg.preprocess.log_transform = "auto"
@@ -212,6 +254,8 @@ def test_record_reaches_the_report_and_the_tables(tmp_path):
     assert "How the input data were processed" in md
     assert "Centring within batches" in md
     assert "trustworthiness" in result.quality and "continuity" in result.quality
+    assert result.quality["neighbourhood_samples"] == 40
+    assert "random subsample of 40 of the 72 samples" in md
 
 
 # ==========================================================================
@@ -300,6 +344,34 @@ def test_som_scan_is_scored_by_trustworthiness_not_quantisation_error():
     assert res.best["nodes_per_sqrt_n"] in set(res.plateau["nodes_per_sqrt_n"])
     smallest_on_plateau = res.plateau.sort_values("nodes")["nodes_per_sqrt_n"].iloc[0]
     assert res.best["nodes_per_sqrt_n"] == smallest_on_plateau
+    assert "subsample" not in str(res.note)
+
+
+def test_neighbourhood_scores_use_a_fixed_subsample_of_large_data(monkeypatch):
+    """sklearn's trustworthiness needs about 22 N^2 bytes, so above the cap it is
+    estimated on a subsample that every map of a scan shares."""
+    from sklearn.manifold import trustworthiness
+
+    from somtrack import som as som_mod
+    from somtrack.analysis.scan import scan_som
+
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(150, 5))
+    res = som_mod.train_som(X, SomConfig(epochs=20, random_state=0))
+    monkeypatch.setattr(som_mod, "NEIGHBOURHOOD_MAX_SAMPLES", 60)
+
+    idx = som_mod.neighbourhood_sample(150)
+    assert idx.size == 60 and np.array_equal(idx, som_mod.neighbourhood_sample(150))
+    assert som_mod.neighbourhood_sample(60) is None
+    P = som_mod.map_positions(res)
+    tw, ct = som_mod.neighbourhood_preservation(res, X)
+    assert tw == pytest.approx(trustworthiness(X[idx], P[idx], n_neighbors=10))
+    assert ct == pytest.approx(trustworthiness(P[idx], X[idx], n_neighbors=10))
+    q = som_mod.quality_report(res, X=X)
+    assert q["neighbourhood_samples"] == 60 and np.isfinite(q["trustworthiness"])
+
+    scan = scan_som(X, SomConfig(epochs=10), {"nodes_per_sqrt_n": [2.0, 5.0]}, n_jobs=1)
+    assert scan.best and "subsample of 60 samples" in str(scan.note)
 
 
 def test_command_line_takes_the_new_options():
