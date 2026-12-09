@@ -1088,6 +1088,15 @@ def _morphology(k: TrackKinematics, r: dict[str, float], tf: float, nev: int = 1
 # ==========================================================================
 # Public entry point
 # ==========================================================================
+# How each animal's well centre was found (cleaning.well_geometry): a label
+# column of the feature table, not a metric.  "own extent": the animal covered
+# the well, so its own path gives the centre; "lattice": the centre was taken
+# from the plate layout of the other wells; "own midpoint": neither was
+# possible, so the midpoint of a path that did not cover the well was used.
+WELL_CENTRE_COLUMN = "well_centre_source"
+WELL_CENTRE_SOURCES = ("own extent", "lattice", "own midpoint")
+
+
 def compute_features(
     spots: SpotDataset,
     cfg: TrackConfig,
@@ -1138,6 +1147,7 @@ def compute_features(
     # what the cleaning did, over the tracks that reach the table, for the
     # processing record (somtrack.provenance)
     n_det = n_spk = n_steps = n_gap = n_smooth = 0
+    n_centre: dict[str, int] = {}
     for i, c in enumerate(tracks):
         span = rec.spans.get(c.source)
         if cfg.min_detected_fraction > 0 and span is not None:
@@ -1158,7 +1168,9 @@ def compute_features(
         row["replicate"] = c.replicate
         row["source"] = c.source if "source" in df.columns else ""
         if c.uid in rec.wells:
-            row["well_centre_source"] = rec.wells[c.uid][3]
+            src = rec.wells[c.uid][3]
+            row[WELL_CENTRE_COLUMN] = src
+            n_centre[src] = n_centre.get(src, 0) + 1
         rows.append(row)
 
         if progress and (i % 25 == 0 or i == len(tracks) - 1):
@@ -1188,12 +1200,16 @@ def compute_features(
         drop_edge_margin=float(cfg.drop_edge_margin), edge_margin_active=edge_active,
         n_edge_removed=n_edge, min_spots=int(cfg.min_spots),
         min_detected_fraction=float(cfg.min_detected_fraction))
+    if cfg.arena == "wells":
+        for src in WELL_CENTRE_SOURCES:
+            settings["well_centres_" + src.replace(" ", "_")] = n_centre.get(src, 0)
     if "turn_table" in rec.threshold_info:
         settings["turn_table"] = rec.threshold_info["turn_table"]
 
     meta = ["sample", "uid", "group", "replicate", "source"]
+    labels = [WELL_CENTRE_COLUMN] if WELL_CENTRE_COLUMN in out.columns else []
     return FeatureDataset(
-        frame=out[meta + feature_names],
+        frame=out[meta + labels + feature_names],
         feature_names=feature_names,
         id_column="sample",
         group_column="group",
@@ -1210,6 +1226,8 @@ __all__ = [
     "metrics_by_category",
     "available_metrics",
     "compute_features",
+    "WELL_CENTRE_COLUMN",
+    "WELL_CENTRE_SOURCES",
     "build_kinematics",
     "kinematics_from_clean",
     "TrackKinematics",

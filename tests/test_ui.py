@@ -341,6 +341,22 @@ def test_feature_choice_survives_a_visit_to_a_later_step(qapp, features):
     assert features.feature_names[0] not in page.feats.selected()
 
 
+def test_the_well_centre_label_is_not_offered_as_a_batch(qapp, features):
+    from somtrack.metrics import WELL_CENTRE_COLUMN
+    from somtrack.ui.pages import AppState, PreprocessPage
+
+    frame = features.frame.copy()
+    frame[WELL_CENTRE_COLUMN] = np.where(np.arange(len(frame)) % 7, "own extent", "lattice")
+    frame["clutch"] = np.tile(["a", "b", "c"], len(frame) // 3)
+    state = AppState()
+    state.features = FeatureDataset(frame=frame, feature_names=list(features.feature_names))
+    page = PreprocessPage(state)
+    page.on_enter()
+    offered = [page.centre_within.itemData(i) for i in range(page.centre_within.count())]
+    assert "clutch" in offered
+    assert WELL_CENTRE_COLUMN not in offered
+
+
 def test_a_recipe_with_a_supervised_method_works_every_time(qapp, features):
     from somtrack.ui.pages import AppState, ClusterPage
 
