@@ -51,7 +51,13 @@ def train_gsom(
     lo, hi = X.min(axis=0), X.max(axis=0)
     span = np.where(hi - lo > 0, hi - lo, 1.0)
 
-    # growth threshold
+    # growth threshold.  Alahakoon et al. define GT = -D ln(SF) for inputs
+    # scaled to [0, 1], so the error is measured in units of each feature's
+    # span.  3.3: the error is also restarted at every growing epoch, so GT is
+    # compared with one pass over the data.  Before 3.3 the error was measured
+    # on the scaled (z-score) values and summed over the whole growing phase;
+    # every boundary node then crossed GT and the map grew to its cap at any
+    # spread factor.
     sf = float(np.clip(cfg.spread_factor, 1e-3, 0.999))
     GT = -d * math.log(sf)
 
@@ -74,6 +80,8 @@ def train_gsom(
 
     for epoch in range(1, total_epochs + 1):
         growing = epoch <= grow_epochs and len(coords) < max_nodes
+        if growing:
+            err[:] = 0.0
         sigma = max((2.0 if growing else 1.0) * math.exp(-epoch / tau), 0.6)
         lr = lr0 * math.exp(-epoch / tau) * (1.0 if growing else 0.4)
 
@@ -90,7 +98,7 @@ def train_gsom(
             if not growing:
                 continue
 
-            err[j] += float(np.linalg.norm(x - W[j]))
+            err[j] += float(np.linalg.norm((x - W[j]) / span))
             if err[j] <= GT or len(coords) >= max_nodes:
                 continue
 

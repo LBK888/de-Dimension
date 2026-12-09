@@ -121,6 +121,7 @@ def build_report(result, log: MethodsLog | None = None) -> Report:
         rep.caveats = list(verdict.caveats)
 
     _data_section(rep, result, prep)
+    _processing_section(rep, result)
     _separation_section(rep, result)
     _classification_section(rep, result)
     _drivers_section(rep, result)
@@ -164,8 +165,26 @@ def _data_section(rep: Report, result, prep) -> None:
                  + ("..." if len(prep.dropped_features) > 10 else ""))
         s.add(Text("{n} metrics were dropped before analysis ({names}).",
                    n=len(prep.dropped_features), names=names))
+    # a note that the processing record already states in full is not repeated
+    recorded = [str(st.detail) for st in getattr(prep, "record", [])]
     for note in prep.notes:
-        s.add(note)
+        if not any(r.startswith(str(note)) for r in recorded):
+            s.add(note)
+
+
+def _processing_section(rep: Report, result) -> None:
+    """Everything done to the input before the analysis saw it (3.3)."""
+    record = getattr(result, "processing", None)
+    if record is None or not record.steps:
+        return
+    s = rep.section(Text("How the input data were processed"))
+    s.add(record.headline())
+    for line in record.lines():
+        s.add(line)
+    for st in record.steps:
+        if not st.applied:
+            s.add(Text("Not applied, {stage}, {step}: {detail}", stage=Text(st.stage),
+                       step=Text(st.step), detail=st.detail))
 
 
 def _separation_section(rep: Report, result) -> None:

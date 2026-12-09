@@ -692,6 +692,46 @@ class PreprocessPage(Page):
         form.addRow("", self.drop_const)
         rlay.addWidget(box)
 
+        # 3.3: transforms that change the values the map sees.  All are off by
+        # default; whatever acts is listed in the processing record.
+        opt = QGroupBox(tr("Optional transforms (listed in the processing record)"))
+        oform = QFormLayout(opt)
+        self.log_skewed = QCheckBox(tr("Log-transform skewed metrics"))
+        set_tip(self.log_skewed, tr(
+            "Replaces a metric that is never negative and strongly right-skewed "
+            "(bout counts, durations, distances) by log10(x + c), c being half its "
+            "smallest positive value, so a few very active animals do not set the "
+            "scale. Component planes are shown back in original units."))
+        oform.addRow("", self.log_skewed)
+        self.log_skew = QDoubleSpinBox()
+        self.log_skew.setRange(0.2, 5.0)
+        self.log_skew.setSingleStep(0.1)
+        self.log_skew.setValue(1.0)
+        add_row(oform, tr("Skewness above"), self.log_skew,
+                tr("Only metrics more skewed than this are transformed."))
+        self.centre_within = QComboBox()
+        self._centre_value = ""
+        add_row(oform, tr("Centre within"), self.centre_within, tr(
+            "Subtract the mean of each level of this column (for example the "
+            "clutch or the day of recording) and add the overall mean back, so "
+            "batches line up. Use it only when every level holds several groups: "
+            "in a level with one group, centring removes that group's difference."))
+        self.legacy_unsafe = QCheckBox(tr("Drop v1.2 columns that cannot be interpreted"))
+        set_tip(self.legacy_unsafe, tr(
+            "For tables made by the v1.2 ImageJ macro: drops the linear means of "
+            "circular angles and the signed means that are zero by construction "
+            "(avg_AngleT, std_AngleT, avg_AngleP, std_AngleP, avg_acce, avg_angacc, "
+            "avg_drift, std_drift). Metrics computed by this program are not "
+            "affected."))
+        oform.addRow("", self.legacy_unsafe)
+        rlay.addWidget(opt)
+
+        rlay.addWidget(help_label(tr("Already done to the coordinates"), tr(
+            "Cleaning applied when the metrics were computed from the tracks, on "
+            "page 2. It is listed again in the report and the exported tables.")))
+        self.cleaning = hint("")
+        rlay.addWidget(self.cleaning)
+
         self.summary = DataFrameView()
         rlay.addWidget(help_label(tr("Descriptive statistics (original units)"), tr(
             "Mean, spread and range of every metric before scaling, to spot a "
@@ -727,6 +767,43 @@ class PreprocessPage(Page):
             })
         self.summary.set_frame(pd.DataFrame(rows))
         self._update_count()
+        self._fill_centre_choices(ds)
+        self._show_cleaning(ds)
+
+    def _fill_centre_choices(self, ds) -> None:
+        """Off, the replicate column, then any other column that looks like a batch."""
+        self.centre_within.blockSignals(True)
+        self.centre_within.clear()
+        self.centre_within.addItem(tr("Off"), "")
+        n = len(ds.frame)
+        if ds.replicate_column in ds.frame and ds.frame[ds.replicate_column].nunique() > 1:
+            self.centre_within.addItem(
+                tr("{col} (replicate)").format(col=ds.replicate_column), "replicate")
+        skip = set(ds.feature_names) | {ds.group_column, ds.replicate_column,
+                                        ds.id_column}
+        for c in ds.frame.columns:
+            if c in skip:
+                continue
+            k = ds.frame[c].nunique(dropna=True)
+            if 1 < k <= max(2, n // 2):
+                self.centre_within.addItem(str(c), str(c))
+        _select(self.centre_within, self._centre_value)
+        self.centre_within.blockSignals(False)
+
+    def _show_cleaning(self, ds) -> None:
+        from ..provenance import coordinate_steps
+
+        settings = getattr(ds, "track_settings", None)
+        steps = coordinate_steps(settings)
+        done = [render(st.detail) for st in steps if st.applied]
+        if not settings:
+            text = render(steps[0].detail)
+        elif done:
+            text = "\n".join("- " + d for d in done)
+        else:
+            text = tr("No cleaning step changed the coordinates.")
+        self.cleaning.setText(text)
+        self.legacy_unsafe.setEnabled(not settings)
 
     def validate(self) -> str | None:
         if len(self.feats.selected()) < 2:
@@ -740,6 +817,11 @@ class PreprocessPage(Page):
         self.collinear.setValue(p.collinearity_threshold)
         self.winsor.setValue(p.winsorise_quantile)
         self.drop_const.setChecked(p.drop_constant)
+        self.log_skewed.setChecked(p.log_transform == "auto")
+        self.log_skew.setValue(p.log_skew_threshold)
+        self._centre_value = p.centre_within or ""
+        _select(self.centre_within, self._centre_value)
+        self.legacy_unsafe.setChecked(p.exclude_legacy_unsafe)
 
     def commit(self) -> None:
         cfg = self.state.config
@@ -750,6 +832,13 @@ class PreprocessPage(Page):
         p.collinearity_threshold = self.collinear.value()
         p.winsorise_quantile = self.winsor.value()
         p.drop_constant = self.drop_const.isChecked()
+        p.log_transform = "auto" if self.log_skewed.isChecked() else "none"
+        p.log_skew_threshold = self.log_skew.value()
+        if self.centre_within.count():
+            self._centre_value = self.centre_within.currentData() or ""
+        p.centre_within = self._centre_value
+        p.exclude_legacy_unsafe = (self.legacy_unsafe.isChecked()
+                                   and self.legacy_unsafe.isEnabled())
 
 
 # ==========================================================================
@@ -1421,6 +1510,12 @@ class ResultsPage(Page):
                 "caption; use the toolbar above a figure to pan, zoom or save it.")
 
     def build(self) -> None:
+        # 3.3: says, on every tab, that the input was processed before the analysis
+        self.processed_banner = styled(QLabel(""), "callout")
+        self.processed_banner.setWordWrap(True)
+        self.processed_banner.setVisible(False)
+        self.body.addWidget(self.processed_banner)
+
         self.tabs = QTabWidget()
 
         self.verdict = QTextBrowser()
@@ -1473,6 +1568,13 @@ class ResultsPage(Page):
         self.assign = DataFrameView()
         self.tabs.addTab(self._wrap(
             self.assign, tr("Which node each sample landed on")), tr("Assignments"))
+
+        self.processing = DataFrameView()
+        self.tabs.addTab(self._wrap(
+            self.processing,
+            tr("Every step that changed a value or removed data before the "
+               "analysis, with how much it changed, and the optional steps that "
+               "were switched off.")), tr("Processing record"))
         self.body.addWidget(self.tabs, 1)
 
     @staticmethod
@@ -1500,7 +1602,22 @@ class ResultsPage(Page):
                           for k, v in result.quality.items()])
         self.quality.set_frame(q)
 
+        record = getattr(result, "processing", None)
+        if record is not None and record.processed:
+            self.processed_banner.setText(
+                render(record.headline()) + " " + tr("See the Processing record tab."))
+            self.processed_banner.setVisible(True)
+        else:
+            self.processed_banner.setVisible(False)
+
         tables = result.tables()
+        if record is not None:
+            # rendered from the steps, so the table follows the interface language
+            self.processing.set_frame(pd.DataFrame([{
+                tr("stage"): render(st.stage), tr("step"): render(st.step),
+                tr("applied"): tr("yes") if st.applied else tr("no"),
+                tr("what was done"): render(st.detail),
+            } for st in record.steps]))
         for view, key in ((self.separation, "separation_tests"),
                           (self.drivers, "classifier_weights"),
                           (self.projq, "projection_quality"),
@@ -1541,6 +1658,12 @@ class ResultsPage(Page):
                   "none": none}.get(v.confidence, none)
         out = [f"<h2 style='color:{accent};margin:0 0 10px'>"
                f"{esc(v.headline)}</h2>"]
+        record = getattr(result, "processing", None)
+        if record is not None and record.processed:
+            out.append(f"<p style='color:{muted}'><b>"
+                       + _h.escape(tr("Input data were processed.")) + "</b> "
+                       + esc(join_list([tr(s.step) for s in record.applied])) + ". "
+                       + _h.escape(tr("See the Processing record tab.")) + "</p>")
         for para in v.findings:
             out.append(f"<p>{esc(para)}</p>")
         if v.separable:

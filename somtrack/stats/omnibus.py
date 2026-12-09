@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 from ..i18n import Text
-from .blocks import (BlockStructure, effective_permutations, permutation_p,
+from .blocks import (BlockStructure, effective_permutations, p_floor, permutation_p,
                      permutations)
 
 
@@ -100,7 +100,8 @@ def permanova(D: np.ndarray, y: np.ndarray, k: int, structure: BlockStructure,
         "F": F, "R2": R2,
         "p": permutation_p(F, null),
         "n_permutations": int(null.size),
-        "p_resolution": float(1.0 / (min(eff, null.size) + 1)) if null.size else np.nan,
+        "p_resolution": p_floor(eff, int(null.size)) if null.size else np.nan,
+        "n_arrangements": int(eff),
         "null": null,
     }
 
@@ -310,6 +311,14 @@ class SeparationReport:
         """The sentence that stops a dispersion effect being read as a shift."""
         if not np.isfinite(self.permanova_p):
             return Text("The multivariate test could not be run.")
+        if (not self.groups_differ and np.isfinite(self.p_resolution)
+                and self.p_resolution > 0.05):
+            return Text("The design allows too few distinct arrangements of the "
+                        "labels for this test to reach p < 0.05 (the smallest "
+                        "attainable p is {p:.3f}), so the result cannot show "
+                        "whether the groups differ. Add independent replicates, "
+                        "or report effect sizes without a test.",
+                        p=self.p_resolution)
         if not self.groups_differ:
             return Text("The groups did not differ detectably in their overall "
                         "multivariate phenotype.")
@@ -320,9 +329,10 @@ class SeparationReport:
                         "average. Read a result like this as 'these animals are "
                         "more variable', not 'these animals are faster', unless the "
                         "per-metric effects say otherwise.")
-        return Text("The groups differ in their multivariate average, and their "
-                    "within-group variability is comparable, so this is a genuine "
-                    "shift in phenotype rather than a change in variability.")
+        return Text("The groups differ in their multivariate average. PERMDISP did "
+                    "not detect a difference in spread, which supports a shift in "
+                    "the average; it does not show that the spreads are equal, "
+                    "only that a difference was not detected.")
 
     def table(self) -> pd.DataFrame:
         rows = [

@@ -30,6 +30,22 @@ pip install -r requirements.txt
 python -m somtrack            # 桌面程式
 ```
 
+### 3.3 版新功能
+
+**對資料做過的處理現在都會寫下來。** 每個改變數值或移除資料的步驟——消除單幀跳點、跨越偵測中斷的步、移除的軌跡、填補的缺失值、轉換、刪除的共線指標——都連同影響了多少資料，列在*處理紀錄*中：報告的一節、`processing_record` 表格、結果頁的提示橫幅與分頁，以及命令列執行結束時的輸出。已關閉的步驟也會列出，標為未套用。
+
+三個選用的轉換，**預設全部關閉**，使用時都會記錄：
+
+| 選項 | 命令列 | 作用 |
+|---|---|---|
+| 對偏態指標取對數 | `--log-skewed [--skew-threshold 1]` | 對從不為負、偏態大於門檻的指標取 `log10(x + c)`；成分平面圖仍換回原始單位呈現 |
+| 批次內置中 | `--centre-within clutch` | 減去各層級（卵批、記錄日、孔盤）的平均再加回整體平均。若某層級只有一組會提出警告，因為置中會抹去該組的差異 |
+| 移除無法解讀的 v1.2 欄位 | `--exclude-legacy-unsafe` | 適用於 ImageJ 巨集產生的表格：以線性方式平均的角度，以及依定義接近零的帶號平均 |
+
+映射圖大小改為可設定（`--map-size-factor K`，約 K·√N 個節點；預設仍為 5），映射圖品質新增可信度（trustworthiness）與連續性（continuity）。
+
+修正：Rayleigh 檢定把 Zar 公式中的 *N R̄* 誤用為 *N R̄²*，使 `rayleigh_p` 偏大許多；決定最小可得置換 p 值的相異標籤排列數，原本以 *k!* 計算，改為多項式係數；無法達到 p < 0.05 的設計現在會明說，而不再寫成「未偵測到差異」；PERMDISP 的說明不再把不顯著解讀為離散程度相等；SOM 掃描改以可信度評分（量化誤差只要節點增加就會下降，因此總是選最大的圖）；成長型 SOM 改以各指標的全距衡量誤差並在每個 epoch 重新累計，使圖的大小隨擴展因子變化，而不是一律長到上限。
+
 ### 3.2 版新功能
 
 軌跡指標改由清理後的座標計算：移除單幀偵測跳動、不跨越偵測缺口計算步、移動門檻由資料決定、行進方向只取自移動步。截尾統計預設關閉。新增游動段結構、活動的時間變化、孔內位置、靜止時的身體與追蹤品質等類別，共 116 個指標，每項的公式都在 [docs/METRICS_TW.md](docs/METRICS_TW.md)。`TrackConfig.legacy_defaults()` 可重現 3.1 的表格。
@@ -102,9 +118,9 @@ v1.2 已有的指標在介面中標示為 `(v1.2)`，而 **v1.2 舊版指標組*
 | **supervised**（監督式） | XY 融合 SOM。以權重 α 將處理標籤作為第二個資料區塊納入訓練。**在建構上就會把你的組別分開**——請報告 α，並以交叉驗證的統計結果（而非映射圖）作為證據。 | Melssen, Wehrens & Buydens 2006 |
 | **relevance**（相關性學習） | 批次 SOM 加上 GRLVQ 相關性學習。為每個指標學習一個權重，讓少數有資訊的指標不再被二十個無資訊的指標淹沒。 | Hammer & Villmann 2002 |
 | **online**（線上逐筆） | 原巨集使用的逐筆 Kohonen 更新規則，為了可重現性而保留。 | Kohonen 1982 |
-| **growing**（成長型） | 六角形網格上的 GSOM。在量化誤差高的地方增生節點，映射圖大小因此不再是需要憑空猜測的超參數。 | Alahakoon, Halgamuge & Srinivasan 2000 |
+| **growing**（成長型） | 六角形網格上的 GSOM。在量化誤差高的地方增生節點；擴展因子（0–1）決定長多大。 | Alahakoon, Halgamuge & Srinivasan 2000 |
 
-另外還提供：六角形或矩形網格、可選的環面邊界、PCA 初始化，以及以量化誤差、拓撲誤差（Kiviluoto 1996）、命中加權的組別純度與標準化相互資訊表示的品質指標。
+另外還提供：六角形或矩形網格、可選的環面邊界、PCA 初始化、約 K·√N 個節點的映射圖（`nodes_per_sqrt_n`，預設 5），以及以量化誤差、拓撲誤差（Kiviluoto 1996）、可信度與連續性（Venna & Kaski 2006）、命中加權的組別純度與標準化相互資訊表示的品質指標。
 
 ### 投影方法註冊表
 
@@ -149,6 +165,8 @@ somtrack scan features.csv --features-table --method tsne --criterion dubious_fr
 ```
 
 適用於 SOM 及任何已註冊的投影，評分準則可為 `rnx_auc`、`dubious_fraction`、`trustworthiness` 或 `group_silhouette`。掃描會保留產生的每一個配置，並回報**高原區（plateau）**——所有分數落在最佳值容許範圍內的設定。因為單一最佳格子幾乎從來不會比鄰近的格子好上多少；把這一點說清楚，才能避免使用者不斷調參，直到圖形符合自己的假設為止。
+
+SOM 掃描也會比較映射圖大小（`--map-size-factors 5,10,20`），並以可信度評分：在與最佳值相差 1% 以內的設定中選最小的圖。量化誤差會列出但不用於選擇，因為節點增加時它必然下降。
 
 ### 第二層分群
 
@@ -307,6 +325,9 @@ python -m somtrack run features.csv --features-table \
 
 # 同時執行監督式投影（附防護機制）
 python -m somtrack run features.csv --features-table --allow-supervised -o results
+
+# 對偏態指標取對數並在卵批內置中；兩者都會列入報告的處理紀錄
+python -m somtrack run features.csv --features-table     --log-skewed --centre-within clutch --map-size-factor 20 -o results
 
 # 只輸出英文報告，不附中文翻譯
 python -m somtrack run features.csv --features-table --translation none -o results

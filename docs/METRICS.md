@@ -178,7 +178,7 @@ Headings and turns come from moving steps only (`angles_from_moving_only`, defau
 | `mean_heading` | deg | circular mean of $\{\theta_i\}$ | the macro averaged angles linearly |
 | `heading_R` | 0–1 | $\bar R\{\theta_i\}$ | ● 1 = one constant bearing |
 | `heading_circ_sd` | deg | $\sqrt{-2\ln \bar R\{\theta_i\}}$ | ● |
-| `rayleigh_p` | p | $Z = N\bar R^2$, $p = \exp\!\big(\sqrt{1+4N+4(N^2-Z^2)} - (1+2N)\big)$ | Zar's approximation; $N \ge 3$ headings |
+| `rayleigh_p` | p | $R_N = N\bar R$, $p = \exp\!\big(\sqrt{1+4N+4(N^2-R_N^2)} - (1+2N)\big)$ | Zar's approximation (eq. 27.4); $N \ge 3$ headings. Before 3.3, $Z = N\bar R^2$ stood in place of $R_N$, which made p far too large |
 | `turn_abs_mean` | deg | $\operatorname{mean}\{\lvert\phi_i\rvert\}$ | ● needs ≥ $n_{\min}$ turns |
 | `turn_sd` | deg | sample $\operatorname{SD}\{\phi_i\}$ | ● |
 | `turn_bias` | deg | circular mean of $\{\phi_i\}$ | ● sign: + = clockwise on screen when $y$ points down |

@@ -27,6 +27,7 @@ from .io_tables import FeatureDataset, SpotDataset
 from .metrics import compute_features
 from .nodecluster import NodeClustering, cluster_nodes
 from .preprocess import PreparedData, feature_summary_table, prepare
+from .provenance import ProcessingRecord, build_record
 from .report import build_report, write_methods_text, write_report
 from .som import SomResult, quality_report, train_som
 from .stats import (BlockStructure, ClassifyResult, ImportanceResult,
@@ -49,6 +50,8 @@ class AnalysisResult:
     associations: AssociationBundle | None = None
     quality: dict = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    # --- 3.3: everything done to the input before the analysis saw it -----
+    processing: ProcessingRecord = field(default_factory=ProcessingRecord)
 
     # --- 3.0: the statistics layer ----------------------------------------
     block_structure: BlockStructure | None = None
@@ -72,6 +75,7 @@ class AnalysisResult:
         out: dict[str, pd.DataFrame] = {
             "features": self.features.frame,
             "feature_summary": feature_summary_table(self.prep),
+            "processing_record": self.processing.table(),
         }
         if self.separation is not None:
             out["separation_tests"] = self.separation.table()
@@ -226,6 +230,11 @@ def run_analysis(
 
     result = AnalysisResult(config=config, features=features, prep=prep,
                             warnings=warnings_, methods_log=log)
+    result.processing = build_record(features, prep)
+    if result.processing.processed:
+        log.record("Data preparation", "processing record",
+                   join_list([Text(s.step) for s in result.processing.applied]),
+                   n_steps=len(result.processing.applied))
 
     # Who is independent of whom?  Everything statistical depends on this, so it
     # is settled once, before any test runs, and recorded in the report.
@@ -248,7 +257,7 @@ def run_analysis(
                                   0.06 + 0.30 * i / max(n, 1)),
     )
     result.som = som
-    result.quality = quality_report(som, prep.group_codes, prep.n_groups)
+    result.quality = quality_report(som, prep.group_codes, prep.n_groups, X=prep.X)
     _log_som(log, config, som)
 
     say(Text("Clustering nodes"), 0.38)

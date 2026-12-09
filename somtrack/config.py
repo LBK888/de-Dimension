@@ -102,6 +102,23 @@ class PreprocessConfig:
     winsorise_quantile: float = 0.0         # e.g. 0.01 clips to [1 %, 99 %]
     feature_weights: dict[str, float] = field(default_factory=dict)
 
+    # ---- 3.3 optional transforms -------------------------------------------
+    # Each one changes the values that reach the map, so each is off by default
+    # and, when it acts, is written to the processing record (report, tables,
+    # results page).
+    # "auto": log10(x + c) for every metric that is never negative and whose
+    # skewness exceeds log_skew_threshold; c is half the smallest positive value.
+    log_transform: Literal["none", "auto"] = "none"
+    log_skew_threshold: float = 1.0
+    # Name of a column (for example "replicate", or a clutch column of a loaded
+    # table) whose levels are centred: each level's mean is subtracted and the
+    # overall mean added back, so pooled batches line up.  "" disables it.
+    centre_within: str = ""
+    # Drop columns of a loaded v1.2 macro table that cannot be interpreted
+    # (linear means of circular angles, signed means that are zero by
+    # construction).  Metrics computed by this program are never dropped.
+    exclude_legacy_unsafe: bool = False
+
 
 # --------------------------------------------------------------------------
 # 3. SOM
@@ -136,13 +153,19 @@ class SomConfig:
     spread_factor: float = 0.5
     max_nodes: int = 400
 
+    # map size when width and height are 0: about nodes_per_sqrt_n * sqrt(N)
+    # nodes.  5 is Vesanto's rule of thumb; larger maps keep more of the local
+    # order (trustworthiness) until most nodes are empty -- see the scan.
+    nodes_per_sqrt_n: float = 5.0
+
     def resolved_size(self, n_samples: int) -> tuple[int, int]:
-        """Vesanto's 5*sqrt(N) rule with the legacy 4:3 aspect ratio."""
+        """About ``nodes_per_sqrt_n * sqrt(N)`` nodes (Vesanto: 5) at the legacy 4:3 ratio."""
         if self.width > 0 and self.height > 0:
             return self.width, self.height
         import math
 
-        target = max(9.0, 5.0 * math.sqrt(max(n_samples, 1)))
+        k = self.nodes_per_sqrt_n if self.nodes_per_sqrt_n > 0 else 5.0
+        target = max(9.0, k * math.sqrt(max(n_samples, 1)))
         h = max(3, int(round(math.sqrt(target * 3.0 / 4.0))))
         w = max(4, int(round(target / h)))
         return w, h

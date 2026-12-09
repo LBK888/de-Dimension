@@ -159,27 +159,63 @@ def permutations(y: np.ndarray, structure: BlockStructure, n: int,
 def effective_permutations(y: np.ndarray, structure: BlockStructure) -> int:
     """How many distinct label assignments the design actually allows.
 
-    A nested design with four replicates has at most 4! = 24 arrangements, so a
-    p value cannot be smaller than 1/24 however many permutations are drawn.
-    Reporting that ceiling stops an impossible ``p < 0.001`` being quoted.
+    Swapping two samples of the same group gives the same assignment, so the
+    count is a multinomial coefficient, not a factorial (3.3; earlier versions
+    used k!, which overstated it).  Two dishes per group and two groups allow
+    4! / (2! 2!) = 6 arrangements, not 24, so p cannot fall below 1/6 however
+    many permutations are drawn.  Capped at 10**9.
     """
-    from math import factorial
+    y = np.asarray(y)
+    cap = 10 ** 9
 
     if not structure.blocked:
-        n = len(y)
-        return factorial(min(n, 12)) if n <= 12 else 10 ** 9
+        return _multinomial(_counts(y), cap)
 
+    blocks = np.asarray(structure.blocks)
     if structure.design == "nested":
-        k = structure.n_blocks
-        return factorial(k) if k <= 12 else 10 ** 9
+        # whole replicates are relabelled: count replicates per group
+        uniq = np.unique(blocks)
+        labels = np.array([y[blocks == b][0] for b in uniq])
+        return _multinomial(_counts(labels), cap)
 
     total = 1
-    for b in np.unique(structure.blocks):
-        m = int((structure.blocks == b).sum())
-        total *= factorial(m) if m <= 8 else 10 ** 6
-        if total > 10 ** 9:
-            return 10 ** 9
-    return total
+    for b in np.unique(blocks):
+        total *= _multinomial(_counts(y[blocks == b]), cap)
+        if total >= cap:
+            return cap
+    return int(total)
+
+
+def _counts(labels: np.ndarray) -> list[int]:
+    return [int(c) for c in np.unique(labels, return_counts=True)[1]]
+
+
+def _multinomial(counts: list[int], cap: int) -> int:
+    """n! / prod(n_i!), computed in logs first so a large n cannot overflow."""
+    from math import exp, factorial, lgamma
+
+    n = sum(counts)
+    log_m = lgamma(n + 1) - sum(lgamma(c + 1) for c in counts)
+    if log_m > np.log(cap):
+        return cap
+    m = factorial(n)
+    for c in counts:
+        m //= factorial(c)
+    return int(min(m, cap)) if m > 0 else int(round(exp(log_m)))
+
+
+def p_floor(n_arrangements: int, n_null: int) -> float:
+    """The smallest p value a permutation test can return.
+
+    With every distinct arrangement enumerable (``n_arrangements <= n_null``)
+    it is 1 / n_arrangements, the observed labelling being one of them;
+    otherwise it is the Monte Carlo floor 1 / (n_null + 1).
+    """
+    if n_null <= 0:
+        return float("nan")
+    if 0 < n_arrangements <= n_null:
+        return 1.0 / n_arrangements
+    return 1.0 / (n_null + 1)
 
 
 def permutation_p(observed: float, null: np.ndarray, greater_is_extreme: bool = True) -> float:
@@ -292,6 +328,6 @@ def aggregate_to_units(X: np.ndarray, y: np.ndarray, structure: BlockStructure
 
 __all__ = [
     "BlockStructure", "analyse_blocks", "Design", "CvScheme",
-    "permutations", "effective_permutations", "permutation_p",
+    "permutations", "effective_permutations", "permutation_p", "p_floor",
     "CvPlan", "make_cv", "aggregate_to_units",
 ]

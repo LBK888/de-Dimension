@@ -263,18 +263,29 @@ def scan_som(X: np.ndarray, base, grid: dict[str, list],
 
     rows = scan_parameters(X, base, grid, group_codes, n_groups, n_jobs, progress)
     frame = pd.DataFrame(rows)
+    # 3.3: the quantisation error falls whenever nodes are added, so ranking by
+    # it always picked the largest map.  Trustworthiness levels off once the
+    # map is large enough; among the settings within the tolerance of the best,
+    # the smallest map (then the lowest topographic error) is taken.
     result = ScanResult(method="som", method_label="Self-organising map", grid=grid,
-                        rows=frame, criterion="quantisation_error",
-                        higher_is_better=False, citations=("kohonen2001",),
-                        note=Text("Settings were scored by quantisation error."))
-    if "quantisation_error" in frame and frame["quantisation_error"].notna().any():
-        vals = frame["quantisation_error"].to_numpy(float)
-        idx = int(np.nanargmin(vals))
-        result.best = frame.iloc[idx].to_dict()
-        span = np.nanmax(vals) - np.nanmin(vals)
-        band = result.tolerance * (span if span > 0 else 1.0)
-        result.plateau = frame.loc[(vals <= vals[idx] + band)
-                                   & np.isfinite(vals)].copy()
+                        rows=frame, criterion="trustworthiness",
+                        higher_is_better=True, tolerance=0.01,
+                        citations=("kohonen2001", "venna2006"),
+                        note=Text("Settings were scored by trustworthiness (10 "
+                                  "neighbours); of those within 1% of the best, the "
+                                  "one with the fewest nodes, then the lowest "
+                                  "topographic error, was taken. Quantisation error "
+                                  "was not used, because it falls whenever nodes are "
+                                  "added."))
+    if "trustworthiness" in frame and frame["trustworthiness"].notna().any():
+        vals = frame["trustworthiness"].to_numpy(float)
+        top = float(np.nanmax(vals))
+        ok = np.isfinite(vals) & (vals >= top * (1.0 - result.tolerance))
+        result.plateau = frame.loc[ok].copy()
+        order = result.plateau.sort_values(
+            [c for c in ("nodes", "topographic_error") if c in result.plateau],
+            kind="stable")
+        result.best = order.iloc[0].to_dict()
     if log is not None:
         log.record("Clustering", "SOM parameter scan",
                    Text("{n} settings compared by map quality", n=len(frame)),

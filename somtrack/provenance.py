@@ -1,0 +1,185 @@
+"""What was done to the input data before the analysis saw it.
+
+A map, a test or a table is only as honest as the numbers it was given.  When
+detections are replaced, steps across gaps are skipped, metrics are log
+transformed or batches are centred, the reader has to know -- otherwise a
+cleaned data set is read as if it were the raw recording.
+
+Every step that replaces or transforms a value, or removes a detection, a step,
+a track, a sample or a metric, is collected here as a :class:`ProcessingStep`
+with how much it changed.  The record is written to
+
+*   the report (section "How the input data were processed") and methods.txt,
+*   the exported tables (``processing_record``),
+*   the results page of the desktop app, above the conclusion, and
+*   the command line, at the end of a run.
+
+Steps that are switched off are listed too, marked as not applied, so the
+record also says what was *not* done.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import pandas as pd
+
+from .i18n import Text
+
+STAGE_COORDS = "Coordinates"
+STAGE_MATRIX = "Feature matrix"
+
+
+@dataclass
+class ProcessingStep:
+    """One thing done (or deliberately not done) to the input data."""
+
+    key: str                 # machine name, e.g. "despike"
+    stage: str               # Text: STAGE_COORDS or STAGE_MATRIX
+    step: str                # Text: short name of the step
+    detail: str              # Text: what it did, with counts
+    applied: bool = True     # False: switched off, or nothing to do
+    optional: bool = True    # the user can switch it off
+
+
+@dataclass
+class ProcessingRecord:
+    steps: list[ProcessingStep] = field(default_factory=list)
+
+    @property
+    def applied(self) -> list[ProcessingStep]:
+        return [s for s in self.steps if s.applied]
+
+    @property
+    def processed(self) -> bool:
+        return bool(self.applied)
+
+    def headline(self) -> str:
+        if not self.processed:
+            return Text("The input data were used as loaded: no step changed a value "
+                        "or removed a detection, a sample or a metric.")
+        return Text("The input data were processed before the analysis: {n} step(s) "
+                    "changed values or removed data. Every step is listed below, so "
+                    "the results describe the processed data, not the raw input.",
+                    n=len(self.applied))
+
+    def lines(self, applied_only: bool = True) -> list[str]:
+        rows = self.applied if applied_only else self.steps
+        return [Text("{stage}, {step}: {detail}", stage=Text(s.stage),
+                     step=Text(s.step), detail=s.detail) for s in rows]
+
+    def table(self) -> pd.DataFrame:
+        return pd.DataFrame([{
+            "stage": str(Text(s.stage)),
+            "step": str(Text(s.step)),
+            "applied": "yes" if s.applied else "no",
+            "what_was_done": str(s.detail),
+            "optional": "yes" if s.optional else "no",
+            "key": s.key,
+        } for s in self.steps], columns=["stage", "step", "applied", "what_was_done",
+                                          "optional", "key"])
+
+
+# ==========================================================================
+# Coordinates -> metrics
+# ==========================================================================
+def coordinate_steps(settings: dict | None) -> list[ProcessingStep]:
+    """The cleaning done by :func:`somtrack.metrics.compute_features`.
+
+    ``settings`` is ``FeatureDataset.track_settings``; it is empty when the
+    metrics were read from a table, and the record then says that the program
+    cannot know how those numbers were made.
+    """
+    S = STAGE_COORDS
+    if not settings:
+        return [ProcessingStep(
+            "loaded_table", S, "Metrics read from a table",
+            Text("The metrics were read from a table, so any cleaning done when "
+                 "that table was made is not known to this program."),
+            applied=False, optional=False)]
+
+    out: list[ProcessingStep] = []
+    n_det = int(settings.get("n_detections", 0) or 0)
+    n_steps = int(settings.get("n_steps", 0) or 0)
+
+    if settings.get("despike", False):
+        n = int(settings.get("n_spikes", 0) or 0)
+        detail = (Text("{n} single-frame jumps (a detection that leaves and returns "
+                       "in the next frame) were replaced by interpolation between the "
+                       "neighbouring frames: {pct:.2%} of {total} detections.",
+                       n=n, pct=n / max(n_det, 1), total=n_det) if n else
+                  Text("Switched on, but no single-frame jump was found in {total} "
+                       "detections.", total=n_det))
+        out.append(ProcessingStep("despike", S, "Despiking", detail, applied=n > 0))
+    else:
+        out.append(ProcessingStep(
+            "despike", S, "Despiking",
+            Text("Switched off: every detection was used as recorded."),
+            applied=False))
+
+    if int(settings.get("max_step_frames", 0) or 0) > 0:
+        n = int(settings.get("n_gap_steps", 0) or 0)
+        detail = (Text("{n} steps that span a detection gap were not used for speeds, "
+                       "turns or bouts: {pct:.2%} of {total} steps.",
+                       n=n, pct=n / max(n_steps, 1), total=n_steps) if n else
+                  Text("Switched on, but no step spanned a detection gap."))
+        out.append(ProcessingStep("gaps", S, "Detection gaps", detail, applied=n > 0))
+    else:
+        out.append(ProcessingStep(
+            "gaps", S, "Detection gaps",
+            Text("Switched off: a step across a detection gap was measured as if "
+                 "the frames were consecutive."),
+            applied=False))
+
+    w = int(settings.get("smoothing_window", 0) or 0)
+    if w > 0:
+        out.append(ProcessingStep(
+            "smoothing", S, "Smoothing",
+            Text("Coordinates were smoothed with a Savitzky-Golay filter over {w} "
+                 "frames.", w=w)))
+
+    if settings.get("use_trimmed_stats", False):
+        out.append(ProcessingStep(
+            "trimming", S, "Trimmed statistics",
+            Text("Speed and angle statistics kept only the central {pct:.0%} of "
+                 "the values of each track.",
+                 pct=float(settings.get("trim_fraction", 0.6)))))
+
+    margin = float(settings.get("drop_edge_margin", 0.0) or 0.0)
+    if margin > 0:
+        out.append(ProcessingStep(
+            "edge", S, "Image edge",
+            Text("Detections within {m:g} pixels of the image edge were removed.",
+                 m=margin)))
+
+    n_in = int(settings.get("tracks_in", 0) or 0)
+    n_short = int(settings.get("dropped_short", 0) or 0)
+    n_low = int(settings.get("dropped_low_detection", 0) or 0)
+    min_spots = int(settings.get("min_spots", 0) or 0)
+    if n_short and not n_low:
+        out.append(ProcessingStep(
+            "track_filter", S, "Tracks dropped",
+            Text("{n} of {total} tracks were dropped because they had fewer than "
+                 "{min_spots} detections.", n=n_short, total=n_in,
+                 min_spots=min_spots)))
+    elif n_low:
+        out.append(ProcessingStep(
+            "track_filter", S, "Tracks dropped",
+            Text("{n} of {total} tracks were dropped: {short} with fewer than "
+                 "{min_spots} detections, and {low} detected in less than "
+                 "{frac:.0%} of the frames of their recording.",
+                 n=n_short + n_low, total=n_in, short=n_short,
+                 min_spots=min_spots, low=n_low,
+                 frac=float(settings.get("min_detected_fraction", 0.0) or 0.0))))
+    return out
+
+
+def build_record(features, prep) -> ProcessingRecord:
+    """The whole record: coordinate cleaning, then the feature-matrix steps."""
+    steps = coordinate_steps(getattr(features, "track_settings", None))
+    steps += list(getattr(prep, "record", []) or [])
+    return ProcessingRecord(steps)
+
+
+__all__ = ["ProcessingStep", "ProcessingRecord", "coordinate_steps", "build_record",
+           "STAGE_COORDS", "STAGE_MATRIX"]

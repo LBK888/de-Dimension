@@ -301,14 +301,19 @@ def circ_sd(angles_rad: np.ndarray) -> float:
 
 
 def rayleigh_p(angles_rad: np.ndarray) -> float:
-    """Rayleigh test for non-uniformity (Zar, eq. 27.4 approximation)."""
+    """Rayleigh test for non-uniformity (Zar 2010, eq. 27.4).
+
+    p = exp(sqrt(1 + 4n + 4(n^2 - Rn^2)) - (1 + 2n)), with Rn = n * R the length
+    of the resultant vector.  3.2 and earlier put Z = n R^2 in place of Rn, which
+    made p far too large (n = 100, R = 0.30 gave p = 0.44 instead of 1e-4).
+    """
     a = angles_rad[np.isfinite(angles_rad)]
     n = a.size
     if n < 3:
         return np.nan
     R = circ_R(a)
-    Z = n * R * R
-    p = math.exp(math.sqrt(1 + 4 * n + 4 * (n * n - Z * Z)) - (1 + 2 * n))
+    Rn = n * R
+    p = math.exp(math.sqrt(1 + 4 * n + 4 * (n * n - Rn * Rn)) - (1 + 2 * n))
     return float(min(1.0, max(0.0, p)))
 
 
@@ -1100,8 +1105,10 @@ def compute_features(
     groups = list(df.groupby("uid", observed=True, sort=False))
     total = len(groups)
     tracks: list[cleaning.CleanTrack] = []
+    n_short = 0
     for uid, sub in groups:
         if len(sub) < cfg.min_spots:
+            n_short += 1
             continue
         if cfg.drop_edge_margin > 0 and cfg.image_width and cfg.image_height:
             m = cfg.drop_edge_margin
@@ -1109,6 +1116,7 @@ def compute_features(
                     & (sub["y"] >= m) & (sub["y"] <= cfg.image_height - m))
             sub = sub.loc[keep]
             if len(sub) < cfg.min_spots:
+                n_short += 1
                 continue
         tracks.append(cleaning.clean_track(sub, cfg, uid))
 
@@ -1123,6 +1131,9 @@ def compute_features(
 
     rows: list[dict] = []
     n_low = 0
+    # what the cleaning did, over the tracks that reach the table, for the
+    # processing record (somtrack.provenance)
+    n_det = n_spk = n_steps = n_gap = 0
     for i, c in enumerate(tracks):
         span = rec.spans.get(c.source)
         if cfg.min_detected_fraction > 0 and span is not None:
@@ -1130,6 +1141,10 @@ def compute_features(
             if nf > 0 and c.n / nf < cfg.min_detected_fraction:
                 n_low += 1
                 continue
+        n_det += int(c.n)
+        n_spk += int(np.count_nonzero(c.spike)) if c.spike is not None else 0
+        n_steps += int(c.valid.size)
+        n_gap += int(c.valid.size - np.count_nonzero(c.valid))
         k = kinematics_from_clean(c, cfg, rec.threshold, frame_dt, rec.flip_y)
         row = _compute_one(k, cfg, wanted, span=span, well=rec.wells.get(c.uid))
         row["sample"] = str(c.uid).split("|")[-1] or str(c.uid)
@@ -1158,6 +1173,14 @@ def compute_features(
     settings["tracks_in"] = total
     settings["tracks_out"] = len(rows)
     settings["dropped_low_detection"] = n_low
+    settings["dropped_short"] = n_short
+    settings.update(
+        despike=bool(cfg.despike), n_detections=n_det, n_spikes=n_spk,
+        max_step_frames=int(cfg.max_step_frames), n_steps=n_steps, n_gap_steps=n_gap,
+        smoothing_window=int(cfg.smoothing_window),
+        use_trimmed_stats=bool(cfg.use_trimmed_stats), trim_fraction=float(cfg.trim_fraction),
+        drop_edge_margin=float(cfg.drop_edge_margin), min_spots=int(cfg.min_spots),
+        min_detected_fraction=float(cfg.min_detected_fraction))
     if "turn_table" in rec.threshold_info:
         settings["turn_table"] = rec.threshold_info["turn_table"]
 

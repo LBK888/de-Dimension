@@ -174,7 +174,7 @@ $\Delta t_\text{frame}$ 為 `frame_interval`；時間已校正時，則取有效
 | `mean_heading` | 度 | $\{\theta_i\}$ 的圓形平均 | 巨集以線性方式平均角度 |
 | `heading_R` | 0–1 | $\bar R\{\theta_i\}$ | ● 1 = 始終朝同一方向 |
 | `heading_circ_sd` | 度 | $\sqrt{-2\ln \bar R\{\theta_i\}}$ | ● |
-| `rayleigh_p` | p | $Z = N\bar R^2$，$p = \exp\!\big(\sqrt{1+4N+4(N^2-Z^2)} - (1+2N)\big)$ | Zar 的近似式；至少 3 個方向 |
+| `rayleigh_p` | p | $R_N = N\bar R$，$p = \exp\!\big(\sqrt{1+4N+4(N^2-R_N^2)} - (1+2N)\big)$ | Zar 的近似式（式 27.4）；至少 3 個方向。3.3 以前誤以 $Z = N\bar R^2$ 代替 $R_N$，使 p 值偏大許多 |
 | `turn_abs_mean` | 度 | $\operatorname{mean}\{\lvert\phi_i\rvert\}$ | ● 至少 $n_{\min}$ 次轉向 |
 | `turn_sd` | 度 | 樣本 $\operatorname{SD}\{\phi_i\}$ | ● |
 | `turn_bias` | 度 | $\{\phi_i\}$ 的圓形平均 | ● 影像 $y$ 軸向下時，正值 = 螢幕上順時針 |
