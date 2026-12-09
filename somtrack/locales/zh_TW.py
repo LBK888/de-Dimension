@@ -1965,14 +1965,24 @@ MESSAGES: dict[str, str] = {
         "平滑化",
     "Coordinates were smoothed with a Savitzky-Golay filter over {w} frames.":
         "座標以 {w} 幀的 Savitzky-Golay 濾波器平滑化。",
+    "Coordinates of {k} of {total} tracks were smoothed with a Savitzky-Golay filter over {w} frames; the {rest} tracks no longer than the window were used as recorded.":
+        "{total} 條軌跡中有 {k} 條的座標以 {w} 幀的 Savitzky-Golay 濾波器平滑化；其餘 {rest} 條軌跡不長於視窗，保留原始座標。",
+    "A smoothing window of {w} frames was set, but smoothing needs at least 5 frames, so the coordinates were used as recorded.":
+        "平滑視窗設為 {w} 幀，但平滑化至少需要 5 幀，因此座標維持原始紀錄。",
+    "Switched on (a window of {w} frames), but no track was longer than the window, so none was smoothed.":
+        "已開啟（視窗 {w} 幀），但沒有任何軌跡長於視窗，因此沒有軌跡被平滑化。",
     "Trimmed statistics":
         "截尾統計",
     "Speed and angle statistics kept only the central {pct:.0%} of the values of each track.":
         "速度與角度統計只保留每條軌跡中央 {pct:.0%} 的數值。",
     "Image edge":
         "影像邊緣",
-    "Detections within {m:g} pixels of the image edge were removed.":
-        "距影像邊緣 {m:g} 像素以內的偵測點已移除。",
+    "{n} detections within {m:g} pixels of the image edge were removed.":
+        "已移除距影像邊緣 {m:g} 像素以內的 {n} 個偵測點。",
+    "An edge margin of {m:g} pixels was set, but the image width and height were not given, so no detection was removed.":
+        "邊緣排除距離設為 {m:g} 像素，但未提供影像寬度與高度，因此沒有移除任何偵測點。",
+    "Switched on, but no detection lay within {m:g} pixels of the image edge.":
+        "已開啟，但沒有偵測點位於距影像邊緣 {m:g} 像素以內。",
     "Tracks dropped":
         "移除的軌跡",
     "{n} of {total} tracks were dropped: {short} with fewer than {min_spots} detections, and {low} detected in less than {frac:.0%} of the frames of their recording.":
@@ -2041,6 +2051,10 @@ MESSAGES: dict[str, str] = {
         "每個指標以其秩取代，並縮放到 0–1。",
     "Settings were scored by trustworthiness (10 neighbours); of those within 1% of the best, the one with the fewest nodes, then the lowest topographic error, was taken. Quantisation error was not used, because it falls whenever nodes are added.":
         "各設定以可信度（trustworthiness，10 個鄰居）評分；在與最佳值相差 1% 以內的設定中，選節點最少者，其次選拓撲誤差最低者。未使用量化誤差，因為節點增加時它必然下降。",
+    "With {n} samples, trustworthiness was estimated on the same fixed random subsample of {m} samples for every setting.":
+        "樣本數為 {n}，因此每個設定的可信度都以同一組固定隨機抽出的 {m} 個樣本估計。",
+    "Trustworthiness and continuity were estimated on a fixed random subsample of {m} of the {n} samples, because the exact computation needs memory that grows with the square of the sample count.":
+        "可信度與連續性是從 {n} 個樣本中固定隨機抽出 {m} 個來估計，因為精確計算所需的記憶體會隨樣本數的平方增加。",
     "The design allows too few distinct arrangements of the labels for this test to reach p < 0.05 (the smallest attainable p is {p:.3f}), so the result cannot show whether the groups differ. Add independent replicates, or report effect sizes without a test.":
         "此設計允許的標籤排列方式太少，檢定無法達到 p < 0.05（可得的最小 p 值為 {p:.3f}），因此結果無法說明組別是否不同。請增加獨立重複，或只報告效應量而不做檢定。",
     "Optional transforms (listed in the processing record)":

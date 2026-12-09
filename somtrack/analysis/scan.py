@@ -29,7 +29,7 @@ from itertools import product
 import numpy as np
 import pandas as pd
 
-from ..i18n import Text, join_list
+from ..i18n import Text, join_list, join_sentences
 from .projection import DataContext
 from .registry import get, run_method
 
@@ -259,7 +259,7 @@ def scan_som(X: np.ndarray, base, grid: dict[str, list],
              group_codes=None, n_groups: int = 0, n_jobs: int = -1,
              progress=None, log=None) -> ScanResult:
     """The SOM scan, wrapped in the same result type as the projection scans."""
-    from ..som import scan_parameters
+    from ..som import NEIGHBOURHOOD_MAX_SAMPLES, scan_parameters
 
     rows = scan_parameters(X, base, grid, group_codes, n_groups, n_jobs, progress)
     frame = pd.DataFrame(rows)
@@ -277,6 +277,11 @@ def scan_som(X: np.ndarray, base, grid: dict[str, list],
                                   "topographic error, was taken. Quantisation error "
                                   "was not used, because it falls whenever nodes are "
                                   "added."))
+    if X.shape[0] > NEIGHBOURHOOD_MAX_SAMPLES:
+        result.note = join_sentences([result.note, Text(
+            "With {n} samples, trustworthiness was estimated on the same fixed random "
+            "subsample of {m} samples for every setting.",
+            n=int(X.shape[0]), m=NEIGHBOURHOOD_MAX_SAMPLES)])
     if "trustworthiness" in frame and frame["trustworthiness"].notna().any():
         vals = frame["trustworthiness"].to_numpy(float)
         top = float(np.nanmax(vals))

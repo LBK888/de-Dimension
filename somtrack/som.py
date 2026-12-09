@@ -573,22 +573,49 @@ def map_positions(res: SomResult, jitter: float = 0.3, seed: int = 0) -> np.ndar
     return P
 
 
-def neighbourhood_preservation(res: SomResult, X: np.ndarray,
-                               k: int = 10) -> tuple[float, float]:
+# sklearn's trustworthiness holds several N x N arrays, about 22 N^2 bytes
+# (1.4 GiB at N = 8000, 9 GiB at N = 20000), and a scan computes it for every
+# setting in parallel.  Above this many samples it is estimated on a subsample.
+NEIGHBOURHOOD_MAX_SAMPLES = 3000
+
+
+def neighbourhood_sample(n: int, max_samples: int | None = None,
+                         seed: int = 0) -> np.ndarray | None:
+    """Indices of the samples the neighbourhood scores use; None for all of them.
+
+    The subsample depends only on ``n`` and ``seed``, so every map of a scan is
+    scored on the same samples and the scores stay comparable.
+    """
+    cap = NEIGHBOURHOOD_MAX_SAMPLES if max_samples is None else int(max_samples)
+    if cap <= 0 or n <= cap:
+        return None
+    return np.sort(np.random.default_rng(seed).choice(n, size=cap, replace=False))
+
+
+def neighbourhood_preservation(res: SomResult, X: np.ndarray, k: int = 10,
+                               max_samples: int | None = None) -> tuple[float, float]:
     """Trustworthiness and continuity of the map at ``k`` neighbours.
 
     Trustworthiness: samples close on the map are close in the data (no
     invented neighbours).  Continuity: samples close in the data stay close on
     the map (no torn neighbourhoods).  Unlike the quantisation error, neither
     keeps improving as nodes are added, so both can be used to choose a size.
+
+    With more than ``max_samples`` samples (default
+    :data:`NEIGHBOURHOOD_MAX_SAMPLES`) both are computed on a fixed random
+    subsample of that size (see :func:`neighbourhood_sample`), the neighbours
+    being sought within the subsample.
     """
     from sklearn.manifold import trustworthiness
 
+    P = map_positions(res)
+    idx = neighbourhood_sample(X.shape[0], max_samples)
+    if idx is not None:
+        X, P = X[idx], P[idx]
     n = X.shape[0]
     kk = int(min(k, max(1, n // 2 - 1)))
     if n < 6 or kk < 1:
         return np.nan, np.nan
-    P = map_positions(res)
     return (float(trustworthiness(X, P, n_neighbors=kk)),
             float(trustworthiness(P, X, n_neighbors=kk)))
 
@@ -598,7 +625,8 @@ def quality_report(res: SomResult, codes: np.ndarray | None = None,
     """Standard SOM quality indices plus the group-separation diagnostics.
 
     With the training matrix ``X`` it adds trustworthiness and continuity
-    (10 neighbours).
+    (10 neighbours) and ``neighbourhood_samples``, the number of samples they
+    were computed on (at most :data:`NEIGHBOURHOOD_MAX_SAMPLES`).
     """
     out: dict[str, float] = {
         "quantisation_error": float(np.mean(res.bmu_dist)),
@@ -607,10 +635,11 @@ def quality_report(res: SomResult, codes: np.ndarray | None = None,
         "max_node_load": float(res.hits.max() / max(res.hits.sum(), 1)),
         "nodes": float(res.n_nodes),
     }
-    if X is not None and X.shape[0] == res.bmu.size and X.shape[0] <= 20000:
+    if X is not None and X.shape[0] == res.bmu.size:
         tw, ct = neighbourhood_preservation(res, np.asarray(X, float))
         out["trustworthiness"] = tw
         out["continuity"] = ct
+        out["neighbourhood_samples"] = float(min(X.shape[0], NEIGHBOURHOOD_MAX_SAMPLES))
     with np.errstate(divide="ignore", invalid="ignore"):
         ratio = res.bmu_dist / res.bmu2_dist
     out["representation_ratio"] = float(np.nanmean(ratio))

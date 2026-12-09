@@ -58,6 +58,7 @@ class CleanTrack:
     jump: np.ndarray         # n, excursion of a replaced detection (length unit)
     valid: np.ndarray        # n-1, True where the step joins consecutive frames
     extras: dict[str, np.ndarray] = field(default_factory=dict)
+    smoothed: bool = False   # the Savitzky-Golay filter was applied to x and y
 
     @property
     def n(self) -> int:
@@ -127,10 +128,11 @@ def clean_track(sub: pd.DataFrame, cfg: TrackConfig, uid=None) -> CleanTrack:
     else:
         spike, jump = np.zeros(x.size, bool), np.zeros(x.size)
 
-    if cfg.smoothing_window and cfg.smoothing_window >= 5 and x.size > cfg.smoothing_window:
+    w = smoothing_window(cfg)
+    smoothed = bool(w and x.size > cfg.smoothing_window)
+    if smoothed:
         from scipy.signal import savgol_filter
 
-        w = cfg.smoothing_window | 1
         x = savgol_filter(x, w, 2)
         y = savgol_filter(y, w, 2)
 
@@ -157,7 +159,16 @@ def clean_track(sub: pd.DataFrame, cfg: TrackConfig, uid=None) -> CleanTrack:
     source = str(first["source"]) if "source" in sub else f"{group}|{rep}"
     return CleanTrack(uid=uid, source=source, group=group, replicate=rep, t=t,
                       frames=frames, x=x, y=y, spike=spike, jump=jump, valid=valid,
-                      extras=extras)
+                      extras=extras, smoothed=smoothed)
+
+
+def smoothing_window(cfg: TrackConfig) -> int:
+    """The Savitzky-Golay window actually used, in frames; 0 when there is none.
+
+    A window below 5 frames is not applied, and an even one is made odd.
+    """
+    w = int(cfg.smoothing_window or 0)
+    return (w | 1) if w >= 5 else 0
 
 
 # ==========================================================================
@@ -440,6 +451,7 @@ __all__ = [
     "RecordingSettings",
     "despike",
     "clean_track",
+    "smoothing_window",
     "turn_coherence_table",
     "otsu_speed_threshold",
     "movement_threshold",

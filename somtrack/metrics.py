@@ -1106,14 +1106,18 @@ def compute_features(
     total = len(groups)
     tracks: list[cleaning.CleanTrack] = []
     n_short = 0
+    # the edge margin needs the image size; without it nothing is removed
+    edge_active = bool(cfg.drop_edge_margin > 0 and cfg.image_width and cfg.image_height)
+    n_edge = 0
     for uid, sub in groups:
         if len(sub) < cfg.min_spots:
             n_short += 1
             continue
-        if cfg.drop_edge_margin > 0 and cfg.image_width and cfg.image_height:
+        if edge_active:
             m = cfg.drop_edge_margin
             keep = ((sub["x"] >= m) & (sub["x"] <= cfg.image_width - m)
                     & (sub["y"] >= m) & (sub["y"] <= cfg.image_height - m))
+            n_edge += int((~keep).sum())
             sub = sub.loc[keep]
             if len(sub) < cfg.min_spots:
                 n_short += 1
@@ -1133,7 +1137,7 @@ def compute_features(
     n_low = 0
     # what the cleaning did, over the tracks that reach the table, for the
     # processing record (somtrack.provenance)
-    n_det = n_spk = n_steps = n_gap = 0
+    n_det = n_spk = n_steps = n_gap = n_smooth = 0
     for i, c in enumerate(tracks):
         span = rec.spans.get(c.source)
         if cfg.min_detected_fraction > 0 and span is not None:
@@ -1145,6 +1149,7 @@ def compute_features(
         n_spk += int(np.count_nonzero(c.spike)) if c.spike is not None else 0
         n_steps += int(c.valid.size)
         n_gap += int(c.valid.size - np.count_nonzero(c.valid))
+        n_smooth += int(c.smoothed)
         k = kinematics_from_clean(c, cfg, rec.threshold, frame_dt, rec.flip_y)
         row = _compute_one(k, cfg, wanted, span=span, well=rec.wells.get(c.uid))
         row["sample"] = str(c.uid).split("|")[-1] or str(c.uid)
@@ -1178,8 +1183,10 @@ def compute_features(
         despike=bool(cfg.despike), n_detections=n_det, n_spikes=n_spk,
         max_step_frames=int(cfg.max_step_frames), n_steps=n_steps, n_gap_steps=n_gap,
         smoothing_window=int(cfg.smoothing_window),
+        smoothing_window_used=cleaning.smoothing_window(cfg), n_smoothed_tracks=n_smooth,
         use_trimmed_stats=bool(cfg.use_trimmed_stats), trim_fraction=float(cfg.trim_fraction),
-        drop_edge_margin=float(cfg.drop_edge_margin), min_spots=int(cfg.min_spots),
+        drop_edge_margin=float(cfg.drop_edge_margin), edge_margin_active=edge_active,
+        n_edge_removed=n_edge, min_spots=int(cfg.min_spots),
         min_detected_fraction=float(cfg.min_detected_fraction))
     if "turn_table" in rec.threshold_info:
         settings["turn_table"] = rec.threshold_info["turn_table"]
