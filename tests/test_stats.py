@@ -186,13 +186,17 @@ def test_effective_permutations_bounds_the_p_value():
     _, X, y, labels = _base(per_group=9, k=3)
     reps = np.repeat(np.arange(3), 9)                    # only 3 replicates
     st = analyse_blocks(y, reps)
-    assert effective_permutations(y, st) == 6            # 3! arrangements
+    # one replicate per group: the 3! relabellings only rename the groups, so
+    # every one gives the same partition and the test cannot respond at all
+    assert effective_permutations(y, st) == 1
 
     sep = analyse_separation(X, y, labels, st, n_permutations=PERM,
                              random_state=SEED)
-    assert sep.p_resolution >= 1 / 7 - 1e-9, \
-        "a design with six arrangements cannot produce p = 0.001"
+    assert sep.p_resolution == 1.0, "one replicate per group cannot produce any p < 1"
     assert sep.permanova_p >= sep.p_resolution - 1e-9
+
+    st = analyse_blocks(y, np.repeat(np.arange(6), [5, 4, 5, 4, 5, 4]))   # 2 per group
+    assert effective_permutations(y, st) == 15           # 6!/(2!2!2!) / 3!
 
 
 def test_permutation_p_is_never_zero():

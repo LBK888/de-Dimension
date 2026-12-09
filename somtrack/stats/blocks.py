@@ -157,33 +157,55 @@ def permutations(y: np.ndarray, structure: BlockStructure, n: int,
 
 
 def effective_permutations(y: np.ndarray, structure: BlockStructure) -> int:
-    """How many distinct label assignments the design actually allows.
+    """How many distinct outcomes the permutation test can produce.
 
     Swapping two samples of the same group gives the same assignment, so the
     count is a multinomial coefficient, not a factorial (3.3; earlier versions
-    used k!, which overstated it).  Two dishes per group and two groups allow
-    4! / (2! 2!) = 6 arrangements, not 24, so p cannot fall below 1/6 however
-    many permutations are drawn.  Capped at 10**9.
+    used k!, which overstated it).  Swapping the *names* of two groups that
+    have the same size (the same number of replicates, or the same count in
+    every block) also leaves the partition, and so every test statistic,
+    unchanged; those relabellings are divided out.  Two dishes per group and
+    two groups allow 4! / (2! 2!) = 6 assignments but only 3 distinct
+    partitions, so p cannot fall below 1/3 however many permutations are
+    drawn.  Capped at 10**9.
     """
     y = np.asarray(y)
     cap = 10 ** 9
+    groups = np.unique(y)
 
     if not structure.blocked:
-        return _multinomial(_counts(y), cap)
+        total = _multinomial(_counts(y), cap)
+        profiles = [(int((y == g).sum()),) for g in groups]
+    else:
+        blocks = np.asarray(structure.blocks)
+        if structure.design == "nested":
+            # whole replicates are relabelled: count replicates per group
+            uniq = np.unique(blocks)
+            labels = np.array([y[blocks == b][0] for b in uniq])
+            total = _multinomial(_counts(labels), cap)
+            profiles = [(int((labels == g).sum()),) for g in groups]
+        else:
+            total = 1
+            for b in np.unique(blocks):
+                total *= _multinomial(_counts(y[blocks == b]), cap)
+                if total >= cap:
+                    return cap
+            profiles = [tuple(int(((blocks == b) & (y == g)).sum())
+                              for b in np.unique(blocks)) for g in groups]
+    if total >= cap:
+        return cap
+    return int(max(1, total // _label_symmetry(profiles)))
 
-    blocks = np.asarray(structure.blocks)
-    if structure.design == "nested":
-        # whole replicates are relabelled: count replicates per group
-        uniq = np.unique(blocks)
-        labels = np.array([y[blocks == b][0] for b in uniq])
-        return _multinomial(_counts(labels), cap)
 
-    total = 1
-    for b in np.unique(blocks):
-        total *= _multinomial(_counts(y[blocks == b]), cap)
-        if total >= cap:
-            return cap
-    return int(total)
+def _label_symmetry(profiles: list[tuple]) -> int:
+    """Number of group-name swaps that map every assignment onto an equal one."""
+    from collections import Counter
+    from math import factorial
+
+    out = 1
+    for k in Counter(profiles).values():
+        out *= factorial(k)
+    return out
 
 
 def _counts(labels: np.ndarray) -> list[int]:
