@@ -141,8 +141,9 @@ def coordinate_steps(settings: dict | None) -> list[ProcessingStep]:
                  pct=float(settings.get("trim_fraction", 0.6)))))
 
     out += _edge_steps(settings)
+    out += _well_centre_steps(settings)
 
-    n_in = int(settings.get("tracks_in", 0) or 0)
+    n_in =int(settings.get("tracks_in", 0) or 0)
     n_short = int(settings.get("dropped_short", 0) or 0)
     n_low = int(settings.get("dropped_low_detection", 0) or 0)
     min_spots = int(settings.get("min_spots", 0) or 0)
@@ -220,6 +221,43 @@ def _edge_steps(settings: dict) -> list[ProcessingStep]:
         "edge", S, "Image edge",
         Text("{n} detections within {m:g} pixels of the image edge were removed.",
              n=n, m=margin))]
+
+
+def _well_centre_steps(settings: dict) -> list[ProcessingStep]:
+    """How the well centres were found (cleaning.well_geometry), when the
+    arena is a well plate.  Every position-in-the-well metric is measured from
+    this centre, so a centre that had to be taken from the plate layout, or
+    guessed from a path that did not cover the well, is recorded with the
+    number of animals; the feature table says which ones."""
+    S = STAGE_COORDS
+    if "well_centres_own_extent" not in settings:
+        return []
+    own = int(settings.get("well_centres_own_extent", 0) or 0)
+    lat = int(settings.get("well_centres_lattice", 0) or 0)
+    mid = int(settings.get("well_centres_own_midpoint", 0) or 0)
+    total = own + lat + mid
+    if mid:
+        detail = Text("{n} of {total} animals did not cover their well and lay too far "
+                      "from the plate layout, so their well centre is the midpoint of "
+                      "their own path, which can lie near the wall. Their "
+                      "position-in-the-well metrics may be wrong; they are marked "
+                      "'own midpoint' in the column well_centre_source of the feature "
+                      "table. Of the remaining centres, {lat} came from the plate layout "
+                      "and {own} from the animals' own paths.",
+                      n=mid, total=total, lat=lat, own=own)
+    elif lat:
+        detail = Text("{n} of {total} animals did not cover their well, so their well "
+                      "centre was taken from the plate layout of the other wells "
+                      "('lattice' in the column well_centre_source of the feature "
+                      "table). The remaining centres ({own}) came from the animals' own "
+                      "paths.", n=lat, total=total, own=own)
+    else:
+        return [ProcessingStep(
+            "well_centre", S, "Well centres",
+            Text("Every one of the {total} animals covered its well, so each well "
+                 "centre was the midpoint of the animal's own path.", total=total),
+            applied=False, optional=False)]
+    return [ProcessingStep("well_centre", S, "Well centres", detail, optional=False)]
 
 
 def build_record(features, prep) -> ProcessingRecord:

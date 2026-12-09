@@ -779,8 +779,11 @@ class PreprocessPage(Page):
         if ds.replicate_column in ds.frame and ds.frame[ds.replicate_column].nunique() > 1:
             self.centre_within.addItem(
                 tr("{col} (replicate)").format(col=ds.replicate_column), "replicate")
+        from ..metrics import WELL_CENTRE_COLUMN
+
+        # how a well centre was found describes the measurement, not a batch
         skip = set(ds.feature_names) | {ds.group_column, ds.replicate_column,
-                                        ds.id_column}
+                                        ds.id_column, WELL_CENTRE_COLUMN}
         for c in ds.frame.columns:
             if c in skip:
                 continue

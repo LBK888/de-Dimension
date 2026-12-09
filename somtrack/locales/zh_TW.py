@@ -1983,6 +1983,14 @@ MESSAGES: dict[str, str] = {
         "邊緣排除距離設為 {m:g} 像素，但未提供影像寬度與高度，因此沒有移除任何偵測點。",
     "Switched on, but no detection lay within {m:g} pixels of the image edge.":
         "已開啟，但沒有偵測點位於距影像邊緣 {m:g} 像素以內。",
+    "Well centres":
+        "孔中心",
+    "{n} of {total} animals did not cover their well and lay too far from the plate layout, so their well centre is the midpoint of their own path, which can lie near the wall. Their position-in-the-well metrics may be wrong; they are marked 'own midpoint' in the column well_centre_source of the feature table. Of the remaining centres, {lat} came from the plate layout and {own} from the animals' own paths.":
+        "{total} 隻動物中有 {n} 隻沒有走遍所在的孔，且離孔格太遠，因此牠們的孔中心取自各自路徑的中點，這個點可能落在孔壁附近。這些動物的孔內位置指標可能有誤；牠們在特徵表的 well_centre_source 欄標為「own midpoint」。其餘的孔中心中，{lat} 個取自孔格，{own} 個取自動物自己的路徑。",
+    "{n} of {total} animals did not cover their well, so their well centre was taken from the plate layout of the other wells ('lattice' in the column well_centre_source of the feature table). The remaining centres ({own}) came from the animals' own paths.":
+        "{total} 隻動物中有 {n} 隻沒有走遍所在的孔，因此孔中心取自由其他孔建立的孔格（特徵表 well_centre_source 欄標為「lattice」）。其餘 {own} 個孔中心取自動物自己的路徑。",
+    "Every one of the {total} animals covered its well, so each well centre was the midpoint of the animal's own path.":
+        "{total} 隻動物都走遍了所在的孔，因此每個孔中心都是該動物自己路徑的中點。",
     "Tracks dropped":
         "移除的軌跡",
     "{n} of {total} tracks were dropped: {short} with fewer than {min_spots} detections, and {low} detected in less than {frac:.0%} of the frames of their recording.":

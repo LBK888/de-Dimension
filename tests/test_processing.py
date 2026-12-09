@@ -18,7 +18,7 @@ import pytest
 
 from somtrack.config import PreprocessConfig, SomConfig, TrackConfig
 from somtrack.io_tables import FeatureDataset
-from somtrack.metrics import compute_features, rayleigh_p
+from somtrack.metrics import WELL_CENTRE_COLUMN, compute_features, rayleigh_p
 from somtrack.preprocess import LEGACY_UNSAFE, prepare
 from somtrack.provenance import ProcessingRecord, build_record, coordinate_steps
 
@@ -206,6 +206,65 @@ def test_edge_trimming_is_recorded_as_it_ran():
     assert e.applied and str(n) in str(e.detail)
     e = _steps(TrackConfig(drop_edge_margin=1.0, **size, **base), sp)["edge"]
     assert not e.applied and "no detection lay within" in str(e.detail)
+
+
+def _plate(resting: bool = True, stray: bool = False) -> SimpleNamespace:
+    """Six wells of diameter 20 on a 25-unit pitch.  With ``resting`` the first
+    larva stays at one wall, so its own path does not give its centre; with
+    ``stray`` a seventh track sits between wells, too far from every lattice
+    centre for the plate layout to place it."""
+    rng = np.random.default_rng(4)
+    paths = []
+    for j, (cx, cy) in enumerate((cx, cy) for cx in (20.0, 45.0, 70.0)
+                                 for cy in (20.0, 45.0)):
+        if j == 0 and resting:
+            r, th = rng.uniform(8, 10, 400), rng.uniform(-0.3, 0.3, 400)
+        else:
+            r, th = 10 * np.sqrt(rng.uniform(0, 1, 400)), rng.uniform(0, 2 * np.pi, 400)
+        paths.append((cx + r * np.cos(th), cy + r * np.sin(th)))
+    if stray:
+        paths.append((32.5 + rng.uniform(-1, 1, 400), 32.5 + rng.uniform(-1, 1, 400)))
+    return SimpleNamespace(frame=pd.concat([
+        pd.DataFrame({"uid": f"g|1|s|{j}", "x": x, "y": y, "t": np.arange(400.0),
+                      "group": "g", "replicate": 1, "source": "s"})
+        for j, (x, y) in enumerate(paths)], ignore_index=True))
+
+
+def test_well_centres_reach_the_feature_table_and_the_record():
+    _quiet()
+    cfg = TrackConfig(pixel_size=1.0, frame_interval=1.0, despike=False,
+                      arena="wells", well_diameter=20.0)
+
+    ds = compute_features(_plate(resting=False), cfg)
+    assert set(ds.frame[WELL_CENTRE_COLUMN]) == {"own extent"}
+    st = {s.key: s for s in coordinate_steps(ds.track_settings)}["well_centre"]
+    assert not st.applied and "Every one of the 6 animals" in str(st.detail)
+
+    ds = compute_features(_plate(), cfg)
+    assert WELL_CENTRE_COLUMN in ds.frame.columns
+    assert WELL_CENTRE_COLUMN not in ds.feature_names
+    src = ds.frame.set_index("uid")[WELL_CENTRE_COLUMN]
+    assert src["g|1|s|0"] == "lattice" and (src == "own extent").sum() == 5
+    assert ds.subset(np.ones(6, bool)).frame[WELL_CENTRE_COLUMN].tolist() == src.tolist()
+    st = {s.key: s for s in coordinate_steps(ds.track_settings)}["well_centre"]
+    assert st.applied and not st.optional
+    assert "1 of 6 animals" in str(st.detail) and "remaining centres (5)" in str(st.detail)
+
+    ds = compute_features(_plate(stray=True), cfg)
+    src = ds.frame.set_index("uid")[WELL_CENTRE_COLUMN]
+    assert src["g|1|s|6"] == "own midpoint" and src["g|1|s|0"] == "lattice"
+    st = {s.key: s for s in coordinate_steps(ds.track_settings)}["well_centre"]
+    assert st.applied and "1 of 7 animals" in str(st.detail)
+    assert "'own midpoint'" in str(st.detail)
+    assert "1 came from the plate layout and 5 from" in str(st.detail)
+    assert "well_centre" in set(build_record(ds, SimpleNamespace(record=[])).table()["key"])
+
+
+def test_without_wells_there_is_no_well_centre():
+    _quiet()
+    ds = compute_features(_spots(), TrackConfig(pixel_size=1.0, frame_interval=1.0))
+    assert WELL_CENTRE_COLUMN not in ds.frame.columns
+    assert "well_centre" not in {s.key for s in coordinate_steps(ds.track_settings)}
 
 
 def test_a_loaded_table_says_its_cleaning_is_unknown():

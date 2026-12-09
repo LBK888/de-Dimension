@@ -133,6 +133,8 @@ The centre $\mathbf c$ and radius $R$ of every animal's well are found from the 
 3. A track is *reliable* if $e_x \ge 0.8D$ and $e_y \ge 0.8D$. Its centre is $\mathbf m$.
 4. For the other tracks, a well lattice is built from the reliable midpoints. Columns are clusters of midpoint $x$ separated by more than $D/2$, and rows likewise in $y$. The pitch is the median spacing, each spacing first divided by its integer multiple of the smallest one. Each coordinate of the track's median position goes to the nearest column or row within $0.6D$, or is extrapolated by whole pitches. The lattice centre is used if it lies within $0.6D$ of the track's median position; otherwise the track keeps its own midpoint. A larva resting at the wall sits $D/2$ from its centre, and the next well is about $1.35D$ away.
 
+The column `well_centre_source` of the feature table says which rule placed each centre: `own extent` (step 3), `lattice` (step 4), or `own midpoint` (step 4 found no lattice centre close enough). The processing record gives the count of each. An `own midpoint` centre comes from a path that did not cover the well. For an animal that stayed at one wall it lies near that wall, so the metrics of §3.12 are measured from the wrong point. Check these animals, or exclude them.
+
 With $r_i = \lVert\mathbf p_i - \mathbf c\rVert / R$, detections with $r_i > 1.3$ are *off-well*: they are not this animal in this well.
 
 ### 2.7 Track filters
