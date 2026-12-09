@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 
 from ..i18n import Text
-from .blocks import (BlockStructure, CvPlan, effective_permutations, make_cv,
+from .blocks import (BlockStructure, CvPlan, effective_permutations, make_cv, p_floor,
                      permutation_p, permutations)
 
 MODELS: dict[str, dict] = {
@@ -354,7 +354,7 @@ def classify(
         res.permutation_p = permutation_p(obs, null, greater_is_extreme=True)
         res.n_permutations = int(null.size)
         eff = effective_permutations(y, structure)
-        res.p_resolution = float(1.0 / (min(eff, null.size) + 1))
+        res.p_resolution = p_floor(eff, int(null.size))
         if eff <= null.size:
             res.notes.append(Text(
                 "The design allows only {eff} distinct label arrangements, so no "

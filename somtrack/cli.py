@@ -68,10 +68,24 @@ def _build_parser() -> argparse.ArgumentParser:
                      choices=["batch", "supervised", "relevance", "online", "growing"])
     run.add_argument("--epochs", type=int, default=200)
     run.add_argument("--map", default="", metavar="WxH",
-                     help="fixed map size, e.g. 12x8 (default: 5*sqrt(N) rule)")
+                     help="fixed map size, e.g. 12x8 (default: --map-size-factor)")
+    run.add_argument("--map-size-factor", type=float, default=5.0, metavar="K",
+                     help="map of about K*sqrt(N) nodes when --map is not given "
+                          "(default 5, Vesanto's rule; 'scan' compares sizes)")
     run.add_argument("--label-weight", type=float, default=0.35)
     run.add_argument("--scaler", default="zscore",
                      choices=["zscore", "minmax", "robust", "rank", "none"])
+    run.add_argument("--log-skewed", action="store_true",
+                     help="log10(x + c) for non-negative metrics whose skewness "
+                          "exceeds --skew-threshold (recorded in the report)")
+    run.add_argument("--skew-threshold", type=float, default=1.0)
+    run.add_argument("--centre-within", default="", metavar="COLUMN",
+                     help="centre every metric within each level of this column, "
+                          "e.g. 'replicate' or a clutch column (recorded in the "
+                          "report)")
+    run.add_argument("--exclude-legacy-unsafe", action="store_true",
+                     help="drop v1.2 macro columns that cannot be interpreted "
+                          "(circular angles averaged linearly, signed means)")
     run.add_argument("--toroidal", action="store_true")
     run.add_argument("--projections", default="",
                      help="comma-separated projection keys, e.g. pca,pacmap,umap. "
@@ -137,6 +151,9 @@ def _build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--epochs", default="50,100,200,400")
     scan.add_argument("--algorithms", default="batch,supervised,relevance")
     scan.add_argument("--time-constants", default="0.1,0.25,0.5")
+    scan.add_argument("--map-size-factors", default="5,10,20",
+                      help="map sizes to compare, as K in K*sqrt(N) nodes; '' "
+                           "keeps the size fixed")
     scan.add_argument("--jobs", type=int, default=-1)
 
     demo = sub.add_parser("demo", help="write a synthetic four-treatment dataset")
@@ -217,7 +234,12 @@ def cmd_run(args) -> int:
         t.min_detected_fraction = args.min_detected
 
     cfg.preprocess.scaler = args.scaler
+    cfg.preprocess.log_transform = "auto" if args.log_skewed else "none"
+    cfg.preprocess.log_skew_threshold = args.skew_threshold
+    cfg.preprocess.centre_within = args.centre_within
+    cfg.preprocess.exclude_legacy_unsafe = args.exclude_legacy_unsafe
     s = cfg.som
+    s.nodes_per_sqrt_n = args.map_size_factor
     s.algorithm = args.som
     s.epochs = args.epochs
     s.toroidal = args.toroidal
@@ -259,8 +281,16 @@ def cmd_run(args) -> int:
           f"{len(features.feature_names)} metrics")
 
     result = pipeline.run_analysis(features, cfg, progress=_progress)
+    rec = result.processing
+    recorded = [str(s.detail) for s in rec.steps]
     for w in result.warnings:
-        print("  ! " + w)
+        # a note the processing record states in full is printed once, below
+        if not any(r.startswith(str(w)) for r in recorded):
+            print("  ! " + w)
+    print()
+    print(str(rec.headline()))
+    for line in rec.lines():
+        print("  * " + str(line))
     print("quality: " + ", ".join(f"{k}={v:.3f}" for k, v in result.quality.items()))
 
     if result.verdict is not None:
@@ -312,6 +342,9 @@ def cmd_scan(args) -> int:
             "epochs": [int(e) for e in args.epochs.split(",")],
             "time_constant": [float(t) for t in args.time_constants.split(",")],
         }
+        if args.map_size_factors.strip() and "nodes_per_sqrt_n" not in grid:
+            grid["nodes_per_sqrt_n"] = [float(k) for k in
+                                        args.map_size_factors.split(",") if k.strip()]
         total = 1
         for v in grid.values():
             total *= len(v)

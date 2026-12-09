@@ -556,15 +556,61 @@ def group_purity(bmu: np.ndarray, codes: np.ndarray, n_nodes: int, n_groups: int
     return float(np.sum(M[occ].max(axis=1)) / np.sum(tot[occ]))
 
 
+def map_positions(res: SomResult, jitter: float = 0.3, seed: int = 0) -> np.ndarray:
+    """Cartesian position of every sample: its best node, jittered inside it.
+
+    Samples that share a node have no order on the map; the jitter (up to 0.3
+    node spacings, seeded) ranks them at random among themselves, so a small
+    map is scored for the order it cannot show instead of being credited with
+    ties.
+    """
+    P = np.asarray(res.lattice.xy, float)[res.bmu]
+    if jitter > 0:
+        rng = np.random.default_rng(seed)
+        r = jitter * np.sqrt(rng.random(len(P)))
+        a = 2 * np.pi * rng.random(len(P))
+        P = P + np.column_stack([r * np.cos(a), r * np.sin(a)])
+    return P
+
+
+def neighbourhood_preservation(res: SomResult, X: np.ndarray,
+                               k: int = 10) -> tuple[float, float]:
+    """Trustworthiness and continuity of the map at ``k`` neighbours.
+
+    Trustworthiness: samples close on the map are close in the data (no
+    invented neighbours).  Continuity: samples close in the data stay close on
+    the map (no torn neighbourhoods).  Unlike the quantisation error, neither
+    keeps improving as nodes are added, so both can be used to choose a size.
+    """
+    from sklearn.manifold import trustworthiness
+
+    n = X.shape[0]
+    kk = int(min(k, max(1, n // 2 - 1)))
+    if n < 6 or kk < 1:
+        return np.nan, np.nan
+    P = map_positions(res)
+    return (float(trustworthiness(X, P, n_neighbors=kk)),
+            float(trustworthiness(P, X, n_neighbors=kk)))
+
+
 def quality_report(res: SomResult, codes: np.ndarray | None = None,
-                   n_groups: int = 0) -> dict[str, float]:
-    """Standard SOM quality indices plus the group-separation diagnostics."""
+                   n_groups: int = 0, X: np.ndarray | None = None) -> dict[str, float]:
+    """Standard SOM quality indices plus the group-separation diagnostics.
+
+    With the training matrix ``X`` it adds trustworthiness and continuity
+    (10 neighbours).
+    """
     out: dict[str, float] = {
         "quantisation_error": float(np.mean(res.bmu_dist)),
         "topographic_error": topographic_error(res.lattice, res.bmu, res.bmu2),
         "node_occupancy": float(np.mean(res.hits > 0)),
         "max_node_load": float(res.hits.max() / max(res.hits.sum(), 1)),
+        "nodes": float(res.n_nodes),
     }
+    if X is not None and X.shape[0] == res.bmu.size and X.shape[0] <= 20000:
+        tw, ct = neighbourhood_preservation(res, np.asarray(X, float))
+        out["trustworthiness"] = tw
+        out["continuity"] = ct
     with np.errstate(divide="ignore", invalid="ignore"):
         ratio = res.bmu_dist / res.bmu2_dist
     out["representation_ratio"] = float(np.nanmean(ratio))
@@ -615,7 +661,7 @@ def scan_parameters(
             setattr(cfg, k, v)
         try:
             res = train_som(X, cfg, group_codes=group_codes, n_groups=n_groups)
-            row = quality_report(res, group_codes, n_groups)
+            row = quality_report(res, group_codes, n_groups, X=X)
         except Exception as exc:                      # keep the grid rectangular
             row = {"error": str(exc)}
         row.update({k: v for k, v in zip(keys, values)})

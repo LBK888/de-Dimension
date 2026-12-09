@@ -62,7 +62,7 @@ def test_location_shift_is_found_without_a_dispersion_flag():
     assert sep.permanova_p < 0.05
     assert sep.permanova_R2 > 0.05
     assert sep.permdisp_p > 0.05, "a pure shift must not look like a spread change"
-    assert "genuine shift" in sep.interpretation
+    assert "supports a shift in the average" in sep.interpretation
 
 
 def test_dispersion_difference_is_separated_from_a_shift():

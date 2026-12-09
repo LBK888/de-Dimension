@@ -952,11 +952,11 @@ MESSAGES: dict[str, str] = {
         "各組之間有差異，但它們的變異程度也不同，因此至少有一部分的分離來自離散程度的差異，"
         "而非組平均的位移。除非各指標的效應另有說明，否則這類結果應解讀為「這些動物變異"
         "較大」，而不是「這些動物游得較快」。",
-    "The groups differ in their multivariate average, and their within-group "
-    "variability is comparable, so this is a genuine shift in phenotype rather than "
-    "a change in variability.":
-        "各組的多變量平均不同，而組內變異程度相當，因此這是表型的真實位移，"
-        "而非變異程度的改變。",
+    "The groups differ in their multivariate average. PERMDISP did not detect a "
+    "difference in spread, which supports a shift in the average; it does not show "
+    "that the spreads are equal, only that a difference was not detected.":
+        "各組的多變量平均不同。PERMDISP 未偵測到離散程度的差異，這支持平均位移的解讀；"
+        "但這並不表示離散程度相等，只表示未偵測到差異。",
     "regularised linear discriminant analysis": "正則化線性判別分析",
     "linear discriminant analysis with Ledoit-Wolf shrinkage of the covariance "
     "estimate, which is what keeps it stable when the number of metrics approaches "
@@ -1928,6 +1928,175 @@ MESSAGES: dict[str, str] = {
     "One animal per circular well": "每個圓形孔一隻動物",
     "Locates each well from the tracks of its recording and adds the position-in-the-well metrics: time near the wall, centre entries and coverage.":
         "從同一紀錄的軌跡定位每個孔，並加入孔內位置指標：靠壁時間、進入中心次數與覆蓋率。",
+    # ---- 3.3 ------------------------------------------------------------
+    "Coordinates":
+        "座標",
+    "Feature matrix":
+        "特徵矩陣",
+    "The input data were used as loaded: no step changed a value or removed a detection, a sample or a metric.":
+        "輸入資料依載入原樣使用：沒有任何步驟改變數值，或移除偵測點、樣本或指標。",
+    "The input data were processed before the analysis: {n} step(s) changed values or removed data. Every step is listed below, so the results describe the processed data, not the raw input.":
+        "輸入資料在分析前經過處理：共 {n} 個步驟改變了數值或移除了資料。以下逐一列出每個步驟；結果描述的是處理後的資料，而非原始輸入。",
+    "{stage}, {step}: {detail}":
+        "{stage}，{step}：{detail}",
+    "Not applied, {stage}, {step}: {detail}":
+        "未套用，{stage}，{step}：{detail}",
+    "How the input data were processed":
+        "輸入資料的處理方式",
+    "processing record":
+        "處理紀錄",
+    "Metrics read from a table":
+        "由表格讀入的指標",
+    "The metrics were read from a table, so any cleaning done when that table was made is not known to this program.":
+        "指標由表格讀入，因此製作該表格時做過哪些清理，本程式無從得知。",
+    "Despiking":
+        "消除抖動（單幀跳點）",
+    "{n} single-frame jumps (a detection that leaves and returns in the next frame) were replaced by interpolation between the neighbouring frames: {pct:.2%} of {total} detections.":
+        "{n} 個單幀跳點（偵測點跳離後於下一幀即返回）以前後幀內插取代，佔 {total} 個偵測點的 {pct:.2%}。",
+    "Switched off: every detection was used as recorded.":
+        "已關閉：所有偵測點依記錄原樣使用。",
+    "Detection gaps":
+        "偵測中斷",
+    "{n} steps that span a detection gap were not used for speeds, turns or bouts: {pct:.2%} of {total} steps.":
+        "{n} 個跨越偵測中斷的步未用於計算速度、轉向或運動段，佔 {total} 步的 {pct:.2%}。",
+    "Switched off: a step across a detection gap was measured as if the frames were consecutive.":
+        "已關閉：跨越偵測中斷的步視為連續幀計算。",
+    "Smoothing":
+        "平滑化",
+    "Coordinates were smoothed with a Savitzky-Golay filter over {w} frames.":
+        "座標以 {w} 幀的 Savitzky-Golay 濾波器平滑化。",
+    "Trimmed statistics":
+        "截尾統計",
+    "Speed and angle statistics kept only the central {pct:.0%} of the values of each track.":
+        "速度與角度統計只保留每條軌跡中央 {pct:.0%} 的數值。",
+    "Image edge":
+        "影像邊緣",
+    "Detections within {m:g} pixels of the image edge were removed.":
+        "距影像邊緣 {m:g} 像素以內的偵測點已移除。",
+    "Tracks dropped":
+        "移除的軌跡",
+    "{n} of {total} tracks were dropped: {short} with fewer than {min_spots} detections, and {low} detected in less than {frac:.0%} of the frames of their recording.":
+        "{total} 條軌跡中移除了 {n} 條：{short} 條的偵測點少於 {min_spots} 個，{low} 條的偵測幀數不到所屬紀錄的 {frac:.0%}。",
+    "v1.2 columns that cannot be interpreted":
+        "無法解讀的 v1.2 欄位",
+    "Not applied: the metrics were computed by this program, which calculates angles and accelerations correctly.":
+        "未套用：指標由本程式計算，角度與加速度皆以正確方式求得。",
+    "Dropped {n} column(s) of the v1.2 macro table that cannot be read as behaviour: {why}.":
+        "移除 v1.2 巨集表格中 {n} 個無法解讀為行為的欄位：{why}。",
+    "{name} ({reason})":
+        "{name}（{reason}）",
+    "linear mean of a circular heading":
+        "以線性平均計算的環形方向角",
+    "linear SD of a circular heading":
+        "以線性標準差計算的環形方向角",
+    "linear mean of an axial body angle":
+        "以線性平均計算的軸向體角",
+    "linear SD of an axial body angle":
+        "以線性標準差計算的軸向體角",
+    "signed mean acceleration, close to zero by construction":
+        "帶正負號的平均加速度，依定義接近零",
+    "signed mean angular acceleration, close to zero by construction":
+        "帶正負號的平均角加速度，依定義接近零",
+    "linear mean of the body axis across its 180 deg ambiguity":
+        "跨越 180 度不確定性的體軸線性平均",
+    "linear SD of the body axis across its 180 deg ambiguity":
+        "跨越 180 度不確定性的體軸線性標準差",
+    "None of the selected columns is on the list.":
+        "所選欄位都不在清單上。",
+    "Empty metrics":
+        "全空指標",
+    "Log transform":
+        "對數轉換",
+    "{n} metric(s) with skewness above {thr:g} were replaced by log10(x + c), c being half the smallest positive value: {names}. Component planes and codebook tables are shown back in original units.":
+        "偏態大於 {thr:g} 的 {n} 個指標改以 log10(x + c) 取代（c 為最小正值的一半）：{names}。成分平面圖與碼簿表格仍換回原始單位呈現。",
+    "No metric was skewed above {thr:g}; nothing was transformed.":
+        "沒有指標的偏態大於 {thr:g}；未做任何轉換。",
+    "Centring within batches":
+        "批次內置中",
+    "Each metric was centred within each level of '{col}' ({k} levels): the level's mean was subtracted and the overall mean added back, so batches line up before the map is trained.":
+        "每個指標在「{col}」的各層級內置中（共 {k} 個層級）：減去該層級平均，再加回整體平均，使各批次在訓練圖譜前對齊。",
+    "In {n} level(s) of '{col}' every sample belongs to one group ({levels}). Centring there removes that group's difference from the others; compare groups only within levels that hold several groups.":
+        "「{col}」中有 {n} 個層級的樣本全屬同一組（{levels}）。在這些層級置中會抹去該組與其他組的差異；請只在包含多組的層級內比較組別。",
+    "{n} level(s) of '{col}' hold a single sample, which centring sets to the overall mean.":
+        "「{col}」中有 {n} 個層級只有一個樣本，置中後該樣本等於整體平均。",
+    "Column '{col}' for centring was not found in the table.":
+        "表格中找不到用於置中的欄位「{col}」。",
+    "Winsorising":
+        "縮尾處理",
+    "{base} {n} value(s) were clipped.":
+        "{base}共截去 {n} 個數值。",
+    "Constant metrics":
+        "常數指標",
+    "Collinear metrics":
+        "高度共線的指標",
+    "Feature weights":
+        "指標權重",
+    "Every metric was standardised to mean 0 and SD 1 (z-score).":
+        "每個指標標準化為平均 0、標準差 1（z 分數）。",
+    "Every metric was rescaled to the 0-1 range of its own minimum and maximum.":
+        "每個指標依自身最小值與最大值縮放到 0–1。",
+    "Every metric was centred on its median and divided by its interquartile range.":
+        "每個指標減去中位數，再除以四分位距。",
+    "Every metric was replaced by its rank, rescaled to 0-1.":
+        "每個指標以其秩取代，並縮放到 0–1。",
+    "Settings were scored by trustworthiness (10 neighbours); of those within 1% of the best, the one with the fewest nodes, then the lowest topographic error, was taken. Quantisation error was not used, because it falls whenever nodes are added.":
+        "各設定以可信度（trustworthiness，10 個鄰居）評分；在與最佳值相差 1% 以內的設定中，選節點最少者，其次選拓撲誤差最低者。未使用量化誤差，因為節點增加時它必然下降。",
+    "The design allows too few distinct arrangements of the labels for this test to reach p < 0.05 (the smallest attainable p is {p:.3f}), so the result cannot show whether the groups differ. Add independent replicates, or report effect sizes without a test.":
+        "此設計允許的標籤排列方式太少，檢定無法達到 p < 0.05（可得的最小 p 值為 {p:.3f}），因此結果無法說明組別是否不同。請增加獨立重複，或只報告效應量而不做檢定。",
+    "Optional transforms (listed in the processing record)":
+        "選用的轉換（列入處理紀錄）",
+    "Log-transform skewed metrics":
+        "對偏態指標取對數",
+    "Replaces a metric that is never negative and strongly right-skewed (bout counts, durations, distances) by log10(x + c), c being half its smallest positive value, so a few very active animals do not set the scale. Component planes are shown back in original units.":
+        "將從不為負且強烈右偏的指標（運動段次數、持續時間、距離）以 log10(x + c) 取代，c 為其最小正值的一半，避免少數特別活躍的動物決定尺度。成分平面圖仍換回原始單位呈現。",
+    "Skewness above":
+        "偏態大於",
+    "Only metrics more skewed than this are transformed.":
+        "只轉換偏態大於此值的指標。",
+    "Centre within":
+        "在此欄內置中",
+    "Subtract the mean of each level of this column (for example the clutch or the day of recording) and add the overall mean back, so batches line up. Use it only when every level holds several groups: in a level with one group, centring removes that group's difference.":
+        "減去此欄各層級（例如同一批卵或同一記錄日）的平均，再加回整體平均，使各批次對齊。只在每個層級都包含多個組別時使用：若某層級只有一組，置中會抹去該組的差異。",
+    "Drop v1.2 columns that cannot be interpreted":
+        "移除無法解讀的 v1.2 欄位",
+    "For tables made by the v1.2 ImageJ macro: drops the linear means of circular angles and the signed means that are zero by construction (avg_AngleT, std_AngleT, avg_AngleP, std_AngleP, avg_acce, avg_angacc, avg_drift, std_drift). Metrics computed by this program are not affected.":
+        "適用於 v1.2 ImageJ 巨集產生的表格：移除以線性方式平均的環形角度，以及依定義接近零的帶號平均（avg_AngleT、std_AngleT、avg_AngleP、std_AngleP、avg_acce、avg_angacc、avg_drift、std_drift）。本程式計算的指標不受影響。",
+    "Already done to the coordinates":
+        "已對座標做的處理",
+    "Cleaning applied when the metrics were computed from the tracks, on page 2. It is listed again in the report and the exported tables.":
+        "在第 2 頁由軌跡計算指標時套用的清理。報告與匯出表格中會再次列出。",
+    "Off":
+        "關閉",
+    "{col} (replicate)":
+        "{col}（重複）",
+    "No cleaning step changed the coordinates.":
+        "沒有任何清理步驟改變座標。",
+    "Processing record":
+        "處理紀錄",
+    "Every step that changed a value or removed data before the analysis, with how much it changed, and the optional steps that were switched off.":
+        "分析前每個改變數值或移除資料的步驟及其影響程度，以及已關閉的選用步驟。",
+    "See the Processing record tab.":
+        "詳見「處理紀錄」分頁。",
+    "Input data were processed.":
+        "輸入資料已經過處理。",
+    "stage":
+        "階段",
+    "step":
+        "步驟",
+    "applied":
+        "已套用",
+    "what was done":
+        "處理內容",
+    "yes":
+        "是",
+    "no":
+        "否",
+    "Switched on, but no single-frame jump was found in {total} detections.":
+        "已開啟，但在 {total} 個偵測點中未發現單幀跳點。",
+    "Switched on, but no step spanned a detection gap.":
+        "已開啟，但沒有任何步跨越偵測中斷。",
+    "{n} of {total} tracks were dropped because they had fewer than {min_spots} detections.":
+        "{total} 條軌跡中移除了 {n} 條，因為偵測點少於 {min_spots} 個。",
 }
 
 # Short words that translate differently depending on where they appear.  In

@@ -98,6 +98,12 @@ def _p_text(p: float, resolution: float = np.nan) -> str:
     return f"p = {p:.3f}"
 
 
+def _untestable(res) -> bool:
+    """The design cannot produce p < 0.05 whatever the data."""
+    p = getattr(res, "p_resolution", np.nan) if res is not None else np.nan
+    return bool(np.isfinite(p) and p > 0.05)
+
+
 def _confidence(separation, classification) -> Confidence:
     sig = separation is not None and separation.groups_differ
     if classification is not None and np.isfinite(classification.permutation_p):
@@ -109,11 +115,13 @@ def _confidence(separation, classification) -> Confidence:
             return "moderate"
         if sig or cls_sig:
             return "weak"
+        if _untestable(separation) and _untestable(classification):
+            return "unknown"
         return "none"
     if sig:
         return "moderate" if (separation.permanova_R2 or 0) > 0.10 else "weak"
     if separation is not None and np.isfinite(separation.permanova_p):
-        return "none"
+        return "unknown" if _untestable(separation) else "none"
     return "unknown"
 
 

@@ -72,6 +72,36 @@ pip install -r requirements.txt
 python -m somtrack            # desktop app
 ```
 
+### New in 3.3
+
+**What was done to the data is now written down.** Every step that replaces a
+value or removes data -- despiked detections, steps across detection gaps,
+dropped tracks, imputed values, transforms, pruned metrics -- is listed with how
+much it changed in a *processing record*: a section of the report, the
+`processing_record` table, a banner and a tab on the results page, and the end
+of a command-line run. Steps that are switched off are listed as not applied.
+
+Three optional transforms, **all off by default**, each recorded when used:
+
+| Option | Command line | What it does |
+|---|---|---|
+| Log-transform skewed metrics | `--log-skewed [--skew-threshold 1]` | `log10(x + c)` for metrics that are never negative and skewed above the threshold; component planes are shown back in original units |
+| Centre within batches | `--centre-within clutch` | subtracts each level's mean and adds the overall mean back (clutch, day, plate). Warns where a level holds one group, since centring would remove that group's difference |
+| Drop v1.2 columns that cannot be interpreted | `--exclude-legacy-unsafe` | for tables made by the ImageJ macro: angles averaged on a linear scale and signed means that are zero by construction |
+
+Map size is now a setting (`--map-size-factor K`, about K·√N nodes; 5 stays the
+default), and map quality adds trustworthiness and continuity.
+
+Fixes: the Rayleigh test used *N R̄²* where Zar's formula has *N R̄*, which made
+`rayleigh_p` far too large; the number of distinct label arrangements, which
+sets the smallest attainable permutation p, was counted as *k!* instead of a
+multinomial; a design that cannot reach p < 0.05 now says so instead of "no
+detectable difference"; the PERMDISP sentence no longer reads a non-significant
+result as equal spread; the SOM scan is scored by trustworthiness (quantisation
+error falls whenever nodes are added, so it always chose the largest map); and
+the growing SOM measures its error in feature spans and restarts it each epoch,
+so its size follows the spread factor instead of always reaching the cap.
+
 ### New in 3.2
 
 Track metrics are computed from cleaned coordinates: single-frame detection
@@ -165,11 +195,13 @@ Metrics that existed in v1.2 are tagged `(v1.2)` in the UI, and the
 | **supervised** | XY-fused SOM. Carries the treatment label as a second data block with weight α. **Separates your groups by construction** — report α, and take the evidence from the cross-validated statistics, not from the map. | Melssen, Wehrens & Buydens 2006 |
 | **relevance** | Batch SOM plus GRLVQ relevance learning. Learns a weight per metric, so a handful of informative metrics stop being drowned out by twenty uninformative ones. | Hammer & Villmann 2002 |
 | **online** | The sequential Kohonen rule the macro used, kept for reproducibility. | Kohonen 1982 |
-| **growing** | GSOM on a hex lattice. Grows nodes where quantisation error is high, so map size stops being a hyper-parameter you have to guess. | Alahakoon, Halgamuge & Srinivasan 2000 |
+| **growing** | GSOM on a hex lattice. Grows nodes where quantisation error is high; the spread factor (0-1) sets how far it grows. | Alahakoon, Halgamuge & Srinivasan 2000 |
 
 Also: hexagonal or rectangular lattice, optional toroidal wrap, PCA
-initialisation, and quality as quantisation error, topographic error
-(Kiviluoto 1996), hit-weighted group purity and normalised mutual information.
+initialisation, a map of about K·√N nodes (`nodes_per_sqrt_n`, default 5), and
+quality as quantisation error, topographic error (Kiviluoto 1996),
+trustworthiness and continuity (Venna & Kaski 2006), hit-weighted group purity
+and normalised mutual information.
 
 ### The projection registry
 
@@ -251,6 +283,11 @@ keeps every layout it produced and reports the **plateau** — every setting
 within tolerance of the best — because the single best cell is almost never
 meaningfully better than its neighbours, and saying so is what stops a user
 tuning until the picture agrees with their hypothesis.
+
+The SOM scan also compares map sizes (`--map-size-factors 5,10,20`) and is
+scored by trustworthiness: of the settings within 1 % of the best, the smallest
+map is taken. Quantisation error is reported but not used, because it falls
+whenever nodes are added.
 
 ### Second-level clustering
 
@@ -502,6 +539,11 @@ python -m somtrack run features.csv --features-table \
 
 # also run the supervised projections, with their guard rail
 python -m somtrack run features.csv --features-table --allow-supervised -o results
+
+# log-transform skewed metrics and centre within clutch; both are listed in
+# the processing record of the report
+python -m somtrack run features.csv --features-table \
+    --log-skewed --centre-within clutch --map-size-factor 20 -o results
 
 # English report only, without the Chinese translation
 python -m somtrack run features.csv --features-table --translation none -o results
