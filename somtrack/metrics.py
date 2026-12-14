@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import warnings
+import zlib
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
@@ -186,8 +187,10 @@ _reg("avg_Y", "Mean Y (relative)", "{L}", C_POS, "Mean Y position relative to th
 _reg("XYdispersion", "XY dispersion", "{L}", C_POS, "Geometric mean of the X and Y positional SDs.", legacy=True)
 
 # ---- position in the well (TrackConfig.arena = "wells") -------------------
-_reg("edge_frac", "Time near the wall", "0-1", C_WELL, "Share of in-well detections in the outer ring that holds half the well area (r > 0.707 R).")
+_reg("edge_frac", "Time near the wall", "0-1", C_WELL, "Share of in-well detections in the outer ring near the wall: by default the ring holding half the well area (r > 0.707 R); edge_width sets a ring of fixed width instead.")
 _reg("edge_frac_moving", "Wall share while moving", "0-1", C_WELL, "Share of moving steps whose midpoint lies in that outer ring.")
+_reg("edge_frac_null", "Time near the wall by chance", "0-1", C_WELL, "edge_frac of the same animal with each of its bouts turned by a random angle (bout-rotation null, mean of edge_null replicates); computed when edge_null > 0.")
+_reg("edge_frac_excess", "Time near the wall beyond chance", "-1..1", C_WELL, "edge_frac minus edge_frac_null: time near the wall beyond what the animal's own swimming would give if it ignored the wall.")
 _reg("r_norm_mean", "Mean distance from well centre", "0-1", C_WELL, "Mean distance from the well centre, as a fraction of the well radius.")
 _reg("centre_entry_rate", "Centre entries", "1/{T}", C_WELL, "Entries into the central disc (r < 0.5 R) per unit of valid time.")
 _reg("well_coverage", "Well coverage", "0-1", C_WELL, "Share of the well's grid cells visited at least once.")
@@ -565,7 +568,8 @@ def auto_halt_threshold(spots: pd.DataFrame, cfg: TrackConfig) -> float:
 # Metric computation
 # ==========================================================================
 def _compute_one(k: TrackKinematics, cfg: TrackConfig, wanted: set[str],
-                 span: tuple | None = None, well: tuple | None = None) -> dict[str, float]:
+                 span: tuple | None = None, well: tuple | None = None,
+                 seed: int = 0) -> dict[str, float]:
     r: dict[str, float] = {}
     tf = cfg.trim_fraction if cfg.use_trimmed_stats else 1.0
     put = r.__setitem__
@@ -778,7 +782,8 @@ def _compute_one(k: TrackKinematics, cfg: TrackConfig, wanted: set[str],
     xr, yr = k.x - k.x.min(), k.y - k.y.min()
     put("avg_X", float(xr.mean())); put("avg_Y", float(yr.mean()))
     put("XYdispersion", float(math.sqrt(xr.std() * yr.std())))
-    _well_metrics(k, cfg, r, valid, moving, t_valid, well, nev)
+    _well_metrics(k, cfg, r, valid, moving, t_valid, well, nev, seed,
+                  with_null=want("edge_frac_null", "edge_frac_excess"))
 
     # ---------- morphology ----------
     _morphology(k, r, tf, nev)
@@ -891,27 +896,36 @@ def _time_course(k: TrackKinematics, cfg: TrackConfig, r: dict, valid: np.ndarra
 
 
 def _well_metrics(k: TrackKinematics, cfg: TrackConfig, r: dict, valid: np.ndarray,
-                  moving: np.ndarray, t_valid: float, well: tuple | None, nev: int) -> None:
+                  moving: np.ndarray, t_valid: float, well: tuple | None, nev: int,
+                  seed: int = 0, with_null: bool = True) -> None:
     put = r.__setitem__
-    for name in ("edge_frac", "edge_frac_moving", "r_norm_mean", "centre_entry_rate",
-                 "well_coverage", "offwell_fraction"):
+    for name in ("edge_frac", "edge_frac_moving", "edge_frac_null", "edge_frac_excess",
+                 "r_norm_mean", "centre_entry_rate", "well_coverage", "offwell_fraction"):
         put(name, np.nan)
     if well is None:
         return
     cx, cy, R = well[0], well[1], well[2]
     if not (np.isfinite(R) and R > 0):
         return
+    edge_r = cleaning.edge_radius(cfg, R)
     rr = np.hypot(k.x - cx, k.y - cy) / R
     inwell = rr <= cleaning.OFFWELL_R
     put("offwell_fraction", float(1 - inwell.mean()))
     ri = rr[inwell]
     if ri.size:
-        put("edge_frac", float(np.mean(ri > cleaning.EDGE_R)))
+        put("edge_frac", float(np.mean(ri > edge_r)))
         put("r_norm_mean", float(np.mean(ri)))
+        if with_null and cfg.edge_null and cfg.edge_null > 0 and k.n > 1:
+            rng = np.random.default_rng([int(cfg.edge_null_seed), int(seed)])
+            rn = cleaning.bout_rotation_null((k.x - cx) / R, (k.y - cy) / R, moving,
+                                             int(cfg.edge_null), cfg.edge_null_wall, rng)
+            chance = float(np.mean(rn[inwell] > edge_r))
+            put("edge_frac_null", chance)
+            put("edge_frac_excess", r["edge_frac"] - chance)
     rm = 0.5 * (rr[:-1] + rr[1:])
     mv = moving & inwell[:-1] & inwell[1:]
     if mv.sum() >= nev:
-        put("edge_frac_moving", float(np.mean(rm[mv] > cleaning.EDGE_R)))
+        put("edge_frac_moving", float(np.mean(rm[mv] > edge_r)))
     inner = (rr < cleaning.CENTRE_R) & inwell
     enter = (~inner[:-1]) & inner[1:] & valid
     put("centre_entry_rate", float(enter.sum() / t_valid) if t_valid > 0 else np.nan)
@@ -1097,6 +1111,21 @@ WELL_CENTRE_COLUMN = "well_centre_source"
 WELL_CENTRE_SOURCES = ("own extent", "lattice", "own midpoint")
 
 
+def _edge_zone_settings(cfg: TrackConfig, wells: dict) -> dict:
+    """How the wall zone was drawn, for the processing record: its width and,
+    over the wells (reachable radii) of the run, where its inner edge fell."""
+    radii = sorted({float(w[2]) for w in wells.values() if np.isfinite(w[2]) and w[2] > 0})
+    inner = [cleaning.edge_radius(cfg, R) for R in radii] or [cleaning.EDGE_R]
+    return {"edge_width": float(cfg.edge_width or 0.0), "edge_width_unit": cfg.edge_width_unit,
+            "edge_width_length": cleaning.edge_width_length(cfg),
+            "body_length": float(cfg.body_length or 0.0), "length_unit": cfg.length_unit,
+            "edge_inner_r_min": float(min(inner)), "edge_inner_r_max": float(max(inner)),
+            "edge_radius_min": float(min(radii)) if radii else np.nan,
+            "edge_radius_max": float(max(radii)) if radii else np.nan,
+            "edge_null": int(cfg.edge_null or 0), "edge_null_wall": cfg.edge_null_wall,
+            "edge_null_seed": int(cfg.edge_null_seed)}
+
+
 def compute_features(
     spots: SpotDataset,
     cfg: TrackConfig,
@@ -1110,6 +1139,10 @@ def compute_features(
     """
     df = spots.frame
     wanted = set(selected) if selected else set(METRICS)
+    if cfg.arena == "wells":
+        cleaning.edge_width_length(cfg)          # a width in body lengths needs body_length
+        if cfg.edge_null_wall not in ("slide", "reflect"):
+            raise ValueError(f"edge_null_wall must be 'slide' or 'reflect', not {cfg.edge_null_wall!r}.")
 
     groups = list(df.groupby("uid", observed=True, sort=False))
     total = len(groups)
@@ -1161,7 +1194,8 @@ def compute_features(
         n_gap += int(c.valid.size - np.count_nonzero(c.valid))
         n_smooth += int(c.smoothed)
         k = kinematics_from_clean(c, cfg, rec.threshold, frame_dt, rec.flip_y)
-        row = _compute_one(k, cfg, wanted, span=span, well=rec.wells.get(c.uid))
+        row = _compute_one(k, cfg, wanted, span=span, well=rec.wells.get(c.uid),
+                           seed=zlib.crc32(str(c.uid).encode("utf-8")))
         row["sample"] = str(c.uid).split("|")[-1] or str(c.uid)
         row["uid"] = c.uid
         row["group"] = c.group
@@ -1203,6 +1237,7 @@ def compute_features(
     if cfg.arena == "wells":
         for src in WELL_CENTRE_SOURCES:
             settings["well_centres_" + src.replace(" ", "_")] = n_centre.get(src, 0)
+        settings.update(_edge_zone_settings(cfg, rec.wells))
     if "turn_table" in rec.threshold_info:
         settings["turn_table"] = rec.threshold_info["turn_table"]
 

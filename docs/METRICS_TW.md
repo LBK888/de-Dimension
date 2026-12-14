@@ -303,12 +303,20 @@ $$\operatorname{MSD}(\ell) = \operatorname{mean}_f \lVert \mathbf p(f+\ell) - \m
 
 ### 3.12 孔內位置（`arena = "wells"`）
 
-$r_i = \lVert \mathbf p_i - \mathbf c\rVert / R$（見 2.6）。$r_i \le 1.3$ 的偵測點為*孔內*。外環 $r > 1/\sqrt2 \approx 0.707$ 占孔面積的一半；中央圓盤 $r < 0.5$ 占四分之一。
+$r_i = \lVert \mathbf p_i - \mathbf c\rVert / R$（見 2.6）。$r_i \le 1.3$ 的偵測點為*孔內*。中央圓盤 $r < 0.5$ 占孔面積的四分之一。
+
+**靠壁區。** $r_i > \rho$ 的位置算是靠壁。預設 $\rho = 1/\sqrt2 \approx 0.707$，即占孔面積一半的外環。設定 `edge_width` $w > 0$ 時，改用固定寬度的外環，從可達半徑向內量：$\rho = \max(0,\ 1 - w/R)$。$w$ 以長度單位表示（`edge_width_unit = "length"`），或 $w$ = `edge_width` × `body_length`（`edge_width_unit = "body"`）。$R$ 是動物中心點所及的半徑（2.6），不是孔底的半徑，所以 $w$ 是從中心點停下的地方量起，不是從孔壁本身。
+
+為何用固定寬度：野生型斑馬魚幼魚的移動步在孔壁附近會轉為沿壁方向（以下方的虛無模型為基準的沿壁偏向），這個作用從可達半徑向內延伸約一個體長；16 mm 孔（$R \approx 1.9$ 個體長）與 35 mm 孔（$R \approx 3.5$–3.9 個體長）都是如此。以 $R$ 的比例表示，同一個區域在兩種孔分別是 0.10–0.54，因此沒有一個半徑比例能同時描述兩種孔的「靠壁」。
+
+**機率水準**（`edge_null` = $n > 0$）。面積各半的外環並不表示機率水準是 0.5：以直線 bout 游動、不理會孔壁的動物，仍會聚集在孔壁。因此每隻動物都與自己的 $n$ 個複本比較。複本從動物的起點出發、走同樣的步，但每個 bout（連續的移動步 $M_i$）各轉一個角度 $\phi \sim U(0, 2\pi)$；bout 的長度、時間與彎曲都保留，只失去相對於孔壁的方向。靜止步、低於移動門檻的抖動與偵測缺口，複本都停在原地。會讓複本超過 $r = 1$ 的一步，停在孔壁上（`edge_null_wall = "slide"`），或反射回來，$r \to 2 - r$（`"reflect"`）。隨機角度的亂數種子由 `edge_null_seed` 與軌跡 uid 的 CRC32 組成，所以結果可以重現，也不受軌跡順序影響。
 
 | 指標 | 單位 | 定義 | 說明 |
 |---|---|---|---|
-| `edge_frac` | 0–1 | $\operatorname{mean}\{[r_i > 1/\sqrt2] : \text{孔內}\}$ | ● 趨壁性 |
-| `edge_frac_moving` | 0–1 | $\operatorname{mean}\{[(r_i+r_{i+1})/2 > 1/\sqrt2] : M_i,\ \text{兩端皆在孔內}\}$ | ● 至少 $n_{\min}$ 步 |
+| `edge_frac` | 0–1 | $\operatorname{mean}\{[r_i > \rho] : \text{孔內}\}$ | ● 趨壁性；未設定 `edge_width` 時 $\rho = 1/\sqrt2$ |
+| `edge_frac_moving` | 0–1 | $\operatorname{mean}\{[(r_i+r_{i+1})/2 > \rho] : M_i,\ \text{兩端皆在孔內}\}$ | ● 至少 $n_{\min}$ 步 |
+| `edge_frac_null` | 0–1 | $\frac1n \sum_{j=1}^{n} \operatorname{mean}\{[r^{(j)}_i > \rho] : \text{孔內}\}$，$r^{(j)}$ 為複本 $j$ 的徑向位置 | `edge_null` > 0；計入的幀為動物本身在孔內的幀 |
+| `edge_frac_excess` | −1–1 | `edge_frac` − `edge_frac_null` | `edge_null` > 0；> 0 表示比動物自己的游動方式多花時間靠壁 |
 | `r_norm_mean` | 0–1 | $\operatorname{mean}\{r_i : \text{孔內}\}$ | ● |
 | `centre_entry_rate` | $1/T$ | $\#\{i : V_i,\ \neg C_i,\ C_{i+1}\} / T_V$，$C_i$：$r_i < 0.5$ 且在孔內 | ● $T$ 為秒時，乘以 60 即為每分鐘 |
 | `well_coverage` | 0–1 | （格子中心位於 $R$ 以內、且有 $r_i \le 1$ 的 $\mathbf p_i$ 落入的格子數）/（格子中心位於 $R$ 以內的格子數） | ● 邊長為 `coverage_cell`（預設 $D/16$）的正方格，以 $\mathbf c$ 為原點；中心位於 $R$ 以外的邊緣格子不計入，因此數值不會超過 1 |

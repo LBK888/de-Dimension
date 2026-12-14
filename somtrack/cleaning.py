@@ -442,6 +442,81 @@ def recording_settings(tracks: list[CleanTrack], cfg: TrackConfig) -> RecordingS
                              angle_medians=med, wells=wells, spans=spans)
 
 
+# ==========================================================================
+# Wall zone
+# ==========================================================================
+def edge_width_length(cfg: TrackConfig) -> float:
+    """Width of the wall zone in the length unit; 0 means the equal-area ring."""
+    w = float(cfg.edge_width or 0.0)
+    if w <= 0:
+        return 0.0
+    if cfg.edge_width_unit == "body":
+        if not (cfg.body_length and cfg.body_length > 0):
+            raise ValueError("edge_width is given in body lengths, so body_length "
+                             "(in the length unit) must be set.")
+        return w * float(cfg.body_length)
+    return w
+
+
+def edge_radius(cfg: TrackConfig, radius: float) -> float:
+    """Inner radius of the wall zone as a fraction of the reachable radius.
+
+    Positions with r / R above it are near the wall.  With no width set it is
+    1 / sqrt(2), the ring holding half the well area; a width as wide as the
+    well gives 0, so every position counts as near the wall.
+    """
+    w = edge_width_length(cfg)
+    if w <= 0 or not (np.isfinite(radius) and radius > 0):
+        return EDGE_R
+    return max(0.0, 1.0 - w / float(radius))
+
+
+def _keep_in_disc(q: np.ndarray, rule: str) -> np.ndarray:
+    """Put positions (in units of the reachable radius) back into the unit disc:
+    'slide' ends the step against the wall, 'reflect' mirrors the overshoot."""
+    r = np.hypot(q[:, 0], q[:, 1])
+    out = r > 1.0
+    if out.any():
+        target = 1.0 if rule == "slide" else np.clip(2.0 - r[out], 0.0, 1.0)
+        q[out] *= (target / r[out])[:, None]
+    return q
+
+
+def bout_rotation_null(x: np.ndarray, y: np.ndarray, moving: np.ndarray, n: int,
+                       rule: str = "slide", rng: np.random.Generator | None = None) -> np.ndarray:
+    """Radial positions (frames, n) of an animal that keeps its own bouts but
+    turns each one by a random angle.
+
+    ``x`` and ``y`` are centred on the well and divided by the reachable radius;
+    ``moving`` marks the moving steps (length frames - 1).  A bout is a run of
+    moving steps; every step of a bout is rotated by the bout's angle, so its
+    length, timing and curvature are kept and only its direction relative to the
+    wall is lost.  Still steps, jitter and detection gaps leave the position
+    where it is.  A step that would leave the disc slides along the wall or
+    bounces off it (``rule``).
+    """
+    rng = rng if rng is not None else np.random.default_rng()
+    n = max(1, int(n))
+    dx, dy = np.diff(x), np.diff(y)
+    mv = np.asarray(moving, bool)
+    idx = np.flatnonzero(mv)
+    start = mv & ~np.r_[False, mv[:-1]]
+    q = _keep_in_disc(np.tile([float(x[0]), float(y[0])], (n, 1)), "slide")
+    states = np.empty((idx.size + 1, n, 2))
+    states[0] = q
+    c = s = np.ones(n)
+    for j, i in enumerate(idx):
+        if start[i]:
+            phi = rng.uniform(0.0, 2.0 * np.pi, n)
+            c, s = np.cos(phi), np.sin(phi)
+        q = _keep_in_disc(q + np.column_stack([c * dx[i] - s * dy[i], s * dx[i] + c * dy[i]]), rule)
+        states[j + 1] = q
+    # frame f has seen every moving step i < f
+    seen = np.searchsorted(idx, np.arange(x.size), side="left")
+    pos = states[seen]
+    return np.hypot(pos[..., 0], pos[..., 1])
+
+
 def _wrap_pi(a: np.ndarray) -> np.ndarray:
     return (a + np.pi) % (2 * np.pi) - np.pi
 
@@ -457,6 +532,9 @@ __all__ = [
     "movement_threshold",
     "body_angle_convention",
     "well_geometry",
+    "edge_width_length",
+    "edge_radius",
+    "bout_rotation_null",
     "recording_settings",
     "axial_diff_deg",
     "axial_mean2_deg",

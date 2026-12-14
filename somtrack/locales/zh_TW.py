@@ -1876,10 +1876,16 @@ MESSAGES: dict[str, str] = {
     "Speed while moving, normalised by body length.": "以體長標準化的移動時速度。",
     "Position in the well": "孔內位置",
     "Time near the wall": "靠壁時間",
-    "Share of in-well detections in the outer ring that holds half the well area (r > 0.707 R).":
-        "孔內偵測點落在占孔面積一半的外環（r > 0.707 R）的比例。",
+    "Share of in-well detections in the outer ring near the wall: by default the ring holding half the well area (r > 0.707 R); edge_width sets a ring of fixed width instead.":
+        "孔內偵測點落在靠壁外環的比例：預設為占孔面積一半的外環（r > 0.707 R）；設定 edge_width 時改用固定寬度的外環。",
     "Wall share while moving": "移動時靠壁比例",
     "Share of moving steps whose midpoint lies in that outer ring.": "中點落在該外環的移動步比例。",
+    "Time near the wall by chance": "隨機情況下的靠壁時間",
+    "edge_frac of the same animal with each of its bouts turned by a random angle (bout-rotation null, mean of edge_null replicates); computed when edge_null > 0.":
+        "同一隻動物的每個 bout 轉一個隨機角度後的 edge_frac（bout 旋轉虛無模型，edge_null 次重複的平均）；edge_null > 0 時才計算。",
+    "Time near the wall beyond chance": "超出隨機的靠壁時間",
+    "edge_frac minus edge_frac_null: time near the wall beyond what the animal's own swimming would give if it ignored the wall.":
+        "edge_frac 減去 edge_frac_null：動物若不理會孔壁，以自己的游動方式會有的靠壁時間之外，多出來的靠壁時間。",
     "Mean distance from well centre": "與孔中心的平均距離",
     "Mean distance from the well centre, as a fraction of the well radius.": "與孔中心的平均距離，以孔半徑的比例表示。",
     "Centre entries": "進入中心次數",
@@ -1928,6 +1934,23 @@ MESSAGES: dict[str, str] = {
     "One animal per circular well": "每個圓形孔一隻動物",
     "Locates each well from the tracks of its recording and adds the position-in-the-well metrics: time near the wall, centre entries and coverage.":
         "從同一紀錄的軌跡定位每個孔，並加入孔內位置指標：靠壁時間、進入中心次數與覆蓋率。",
+    "half the well area": "孔面積的一半",
+    "length unit": "長度單位",
+    "body lengths": "個體長",
+    "body length": "體長",
+    "How far from the wall counts as near the wall for time near the wall (edge_frac), measured inward from the radius the animals' centres reach. 0 keeps the ring that holds half the well area. Larval zebrafish are steered by the wall out to about one body length in 16-mm and 35-mm wells alike, so a width of one body length compares plates of different sizes.":
+        "靠壁時間（edge_frac）中，離孔壁多近算是靠壁，從動物中心點所及的半徑向內量。0 表示沿用占孔面積一半的外環。斑馬魚幼魚在 16 mm 與 35 mm 孔中，受孔壁引導的範圍都約為一個體長，因此用一個體長的寬度，可以比較不同大小的孔盤。",
+    "Body length in the length unit; needed when the width is given in body lengths.":
+        "以長度單位表示的體長；寬度以體長表示時必須設定。",
+    "Wall zone width": "靠壁區寬度",
+    "off": "關閉",
+    "slides along the wall": "沿孔壁滑動",
+    "bounces off the wall": "從孔壁反彈",
+    "Copies of each animal that keep its bouts but turn each one by a random angle, so they ignore the wall. Their time near the wall is the chance level (edge_frac_null), and edge_frac_excess is the animal's time beyond it. 20 copies are enough; 0 switches it off. The second box says what a copy does when a step would take it out of the well.":
+        "每隻動物的複本保留牠的 bout，但每個 bout 轉一個隨機角度，因此不理會孔壁。複本的靠壁時間就是機率水準（edge_frac_null），edge_frac_excess 是動物超出它的時間。20 個複本就足夠；0 表示關閉。第二個選項設定複本的一步會離開孔時怎麼處理。",
+    "copies; a step out of the well": "個複本；離開孔的一步",
+    "The wall zone width is in body lengths: set the body length, or give the width in the length unit.":
+        "靠壁區寬度以體長表示：請設定體長，或改用長度單位表示寬度。",
     # ---- 3.3 ------------------------------------------------------------
     "Coordinates":
         "座標",
@@ -1991,6 +2014,32 @@ MESSAGES: dict[str, str] = {
         "{total} 隻動物中有 {n} 隻沒有走遍所在的孔，因此孔中心取自由其他孔建立的孔格（特徵表 well_centre_source 欄標為「lattice」）。其餘 {own} 個孔中心取自動物自己的路徑。",
     "Every one of the {total} animals covered its well, so each well centre was the midpoint of the animal's own path.":
         "{total} 隻動物都走遍了所在的孔，因此每個孔中心都是該動物自己路徑的中點。",
+    "Wall zone":
+        "靠壁區",
+    "Time near the wall counted the outer ring that holds half the well area (beyond 0.707 of the radius the animals' centres reached).":
+        "靠壁時間計算的是占孔面積一半的外環（動物中心點所及半徑的 0.707 以外）。",
+    "{w:g} body lengths":
+        "{w:g} 個體長",
+    "{w:g} {unit}":
+        "{w:g} {unit}",
+    "Time near the wall counted an outer ring {width} wide, measured inward from the radius the animals' centres reached, instead of the ring holding half the well area.":
+        "靠壁時間計算的外環寬度為 {width}，從動物中心點所及的半徑向內量，而不是占孔面積一半的外環。",
+    "A body length was taken as {bl:.3g} {unit}, so the ring was {length:.3g} {unit} wide.":
+        "體長以 {bl:.3g} {unit} 計，所以外環寬 {length:.3g} {unit}。",
+    "Its inner edge lay at {lo:.2f} of that radius, so the inner disc held {alo:.0%} of the well area.":
+        "外環內緣位於該半徑的 {lo:.2f}，因此內圈占孔面積的 {alo:.0%}。",
+    "Wells differed in size: its inner edge lay at {lo:.2f}-{hi:.2f} of the radius, so the inner disc held {alo:.0%}-{ahi:.0%} of the well area.":
+        "各孔大小不同：外環內緣位於半徑的 {lo:.2f}-{hi:.2f}，因此內圈占孔面積的 {alo:.0%}-{ahi:.0%}。",
+    "In at least one well the ring covered the whole well, so edge_frac is 1 there.":
+        "至少有一個孔的外環涵蓋整個孔，那裡的 edge_frac 為 1。",
+    "Wall-zone chance level":
+        "靠壁區的機率水準",
+    "slid along the wall":
+        "沿孔壁滑動",
+    "bounced off the wall":
+        "從孔壁反彈",
+    "Each animal was compared with {n} copies of itself that kept its bouts but turned each bout by a random angle (seed {seed}); a step that would have left the well {rule}. Their mean time in the same ring is edge_frac_null, and edge_frac_excess = edge_frac - edge_frac_null.":
+        "每隻動物都與自己的 {n} 個複本比較：複本保留牠的 bout，但每個 bout 轉一個隨機角度（亂數種子 {seed}）；會離開孔的一步改為{rule}。複本在同一外環的平均時間為 edge_frac_null，edge_frac_excess = edge_frac - edge_frac_null。",
     "Tracks dropped":
         "移除的軌跡",
     "{n} of {total} tracks were dropped: {short} with fewer than {min_spots} detections, and {low} detected in less than {frac:.0%} of the frames of their recording.":

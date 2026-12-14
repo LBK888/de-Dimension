@@ -65,6 +65,23 @@ class TrackConfig:
     well_diameter: float = 0.0              # length_unit; 0 -> estimated per recording
     coverage_cell: float = 0.0              # length_unit; 0 -> well diameter / 16
 
+    # ---- wall zone (both off by default: the equal-area ring of 3.2) -------
+    # Width of the outer ring counted as "near the wall" by edge_frac, measured
+    # inward from the radius the animal's centre reaches.  0 keeps the ring that
+    # holds half the well area (r > R / sqrt(2)).  In larval zebrafish the wall
+    # steers swimming out to about one body length whatever the well size, so a
+    # fixed width compares plates of different sizes where a fraction of the
+    # radius does not (docs/METRICS.md, 3.12).
+    edge_width: float = 0.0
+    edge_width_unit: Literal["length", "body"] = "length"   # length_unit, or body lengths
+    body_length: float = 0.0                # length_unit; needed when edge_width_unit = "body"
+    # Chance level of edge_frac: this many replicates per animal of a
+    # bout-rotation null (the animal's own bouts, each turned by a random angle)
+    # give edge_frac_null and edge_frac_excess.  0 = off.
+    edge_null: int = 0
+    edge_null_wall: Literal["slide", "reflect"] = "slide"   # a step that would leave the well
+    edge_null_seed: int = 0
+
     drop_edge_margin: float = 0.0           # in pixels; 0 disables edge trimming
     image_width: float | None = None
     image_height: float | None = None

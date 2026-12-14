@@ -89,6 +89,14 @@ Three optional transforms, **all off by default**, each recorded when used:
 | Centre within batches | `--centre-within clutch` | subtracts each level's mean and adds the overall mean back (clutch, day, plate). Warns where a level holds one group, since centring would remove that group's difference |
 | Drop v1.2 columns that cannot be interpreted | `--exclude-legacy-unsafe` | for tables made by the ImageJ macro: angles averaged on a linear scale and signed means that are zero by construction |
 
+Two options for the wall zone of a well plate, **both off by default** and
+recorded when used (formulas and the reasons in [docs/METRICS.md](docs/METRICS.md), 3.12):
+
+| Option | Command line | What it does |
+|---|---|---|
+| Wall zone width | `--edge-width W [--edge-width-unit body --body-length L]` | `edge_frac` counts a ring of fixed width from the radius the animals' centres reach, instead of the ring holding half the well area. In larval zebrafish the wall steers swimming out to about one body length in 16-mm and 35-mm wells alike |
+| Wall-zone chance level | `--edge-null N [--edge-null-wall reflect]` | N copies of each animal keep its bouts but turn each bout by a random angle; their time in the same ring is `edge_frac_null`, and `edge_frac_excess` is the animal's time beyond it. The chance level of the equal-area ring is not 0.5 |
+
 Map size is now a setting (`--map-size-factor K`, about K·√N nodes; 5 stays the
 default), and map quality adds trustworthiness and continuity.
 
@@ -174,7 +182,7 @@ The central-60 % trim of v1.2 is off by default. `TrackConfig.legacy_defaults()`
 | Speed distribution | peak speed, CV, skewness, RMS acceleration, RMS jerk |
 | Oscillation & biophysics | beat frequency and spectral purity, lateral amplitude, **Strouhal number**, **Reynolds number**, speed in body lengths |
 | Position | relative mean X/Y, XY dispersion |
-| Position in the well | time near the wall (also while moving), mean distance from the centre, centre entries, well coverage (`arena = "wells"`) |
+| Position in the well | time near the wall (also while moving; optional: a ring of fixed width, and its chance level from a bout-rotation null), mean distance from the centre, centre entries, well coverage (`arena = "wells"`) |
 | Morphology / intensity | area, ellipse axes, aspect ratio and its CV, **axial** body orientation, yaw drift, intensity, focus index, body size and intensity at rest |
 | Tracking quality | despiked frames, gap steps, detected fraction, off-well detections (for filtering, not selected by default) |
 

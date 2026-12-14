@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from .i18n import Text
+from .i18n import Joined, Text
 
 STAGE_COORDS = "Coordinates"
 STAGE_MATRIX = "Feature matrix"
@@ -142,6 +142,7 @@ def coordinate_steps(settings: dict | None) -> list[ProcessingStep]:
 
     out += _edge_steps(settings)
     out += _well_centre_steps(settings)
+    out += _wall_zone_steps(settings)
 
     n_in =int(settings.get("tracks_in", 0) or 0)
     n_short = int(settings.get("dropped_short", 0) or 0)
@@ -258,6 +259,64 @@ def _well_centre_steps(settings: dict) -> list[ProcessingStep]:
                  "centre was the midpoint of the animal's own path.", total=total),
             applied=False, optional=False)]
     return [ProcessingStep("well_centre", S, "Well centres", detail, optional=False)]
+
+
+def _wall_zone_steps(settings: dict) -> list[ProcessingStep]:
+    """Which ring edge_frac counted, and whether its chance level was estimated.
+
+    Neither changes a coordinate, but both change what "time near the wall"
+    means, so a run that departs from the equal-area ring of 3.2, or that
+    reports the bout-rotation null, says so here."""
+    S = STAGE_COORDS
+    if "edge_width" not in settings:
+        return []
+    out: list[ProcessingStep] = []
+    w = float(settings.get("edge_width", 0.0) or 0.0)
+    lo = float(settings.get("edge_inner_r_min", 0.0))
+    hi = float(settings.get("edge_inner_r_max", 0.0))
+    if w <= 0:
+        out.append(ProcessingStep(
+            "wall_zone", S, "Wall zone",
+            Text("Time near the wall counted the outer ring that holds half the well "
+                 "area (beyond 0.707 of the radius the animals' centres reached)."),
+            applied=False))
+    else:
+        unit = str(settings.get("length_unit", "") or "")
+        length = float(settings.get("edge_width_length", w))
+        body = settings.get("edge_width_unit") == "body"
+        width = Text("{w:g} body lengths", w=w) if body else Text("{w:g} {unit}", w=w, unit=unit)
+        parts = [Text("Time near the wall counted an outer ring {width} wide, measured inward "
+                      "from the radius the animals' centres reached, instead of the ring "
+                      "holding half the well area.", width=width)]
+        if body:
+            parts.append(Text("A body length was taken as {bl:.3g} {unit}, so the ring was "
+                              "{length:.3g} {unit} wide.",
+                              bl=float(settings.get("body_length", 0.0)), unit=unit,
+                              length=length))
+        if hi - lo < 0.005:
+            parts.append(Text("Its inner edge lay at {lo:.2f} of that radius, so the inner "
+                              "disc held {alo:.0%} of the well area.", lo=lo, alo=lo ** 2))
+        else:
+            parts.append(Text("Wells differed in size: its inner edge lay at {lo:.2f}-{hi:.2f} "
+                              "of the radius, so the inner disc held {alo:.0%}-{ahi:.0%} of "
+                              "the well area.", lo=lo, hi=hi, alo=lo ** 2, ahi=hi ** 2))
+        if lo <= 0:
+            parts.append(Text("In at least one well the ring covered the whole well, so "
+                              "edge_frac is 1 there."))
+        out.append(ProcessingStep("wall_zone", S, "Wall zone",
+                                  Joined(parts, " ", {"zh_TW": ""})))
+    n = int(settings.get("edge_null", 0) or 0)
+    if n > 0:
+        rule = (Text("slid along the wall") if settings.get("edge_null_wall") == "slide"
+                else Text("bounced off the wall"))
+        out.append(ProcessingStep(
+            "wall_null", S, "Wall-zone chance level",
+            Text("Each animal was compared with {n} copies of itself that kept its bouts "
+                 "but turned each bout by a random angle (seed {seed}); a step that would "
+                 "have left the well {rule}. Their mean time in the same ring is "
+                 "edge_frac_null, and edge_frac_excess = edge_frac - edge_frac_null.",
+                 n=n, seed=int(settings.get("edge_null_seed", 0) or 0), rule=rule)))
+    return out
 
 
 def build_record(features, prep) -> ProcessingRecord:

@@ -62,6 +62,19 @@ def _build_parser() -> argparse.ArgumentParser:
                      help="'wells': one animal per circular well; adds the well metrics")
     run.add_argument("--well-diameter", type=float, default=None,
                      help="well diameter in the length unit (default: estimated)")
+    run.add_argument("--edge-width", type=float, default=None,
+                     help="width of the wall zone counted by edge_frac, inward from the "
+                          "reachable radius (default 0 = the ring holding half the area)")
+    run.add_argument("--edge-width-unit", choices=["length", "body"], default=None,
+                     help="--edge-width in the length unit (default) or in body lengths")
+    run.add_argument("--body-length", type=float, default=None,
+                     help="body length in the length unit, for --edge-width-unit body")
+    run.add_argument("--edge-null", type=int, default=None, metavar="N",
+                     help="N bout-rotation null replicates per animal: adds edge_frac_null "
+                          "and edge_frac_excess (default 0 = off)")
+    run.add_argument("--edge-null-wall", choices=["slide", "reflect"], default=None,
+                     help="in the null, a step that would leave the well slides along the "
+                          "wall (default) or bounces off it")
     run.add_argument("--min-detected", type=float, default=None,
                      help="drop tracks detected in fewer than this share of frames")
     run.add_argument("--som", default="batch",
@@ -230,6 +243,9 @@ def cmd_run(args) -> int:
         t.arena = args.arena
     if args.well_diameter is not None:
         t.well_diameter = args.well_diameter
+    for name in ("edge_width", "edge_width_unit", "body_length", "edge_null", "edge_null_wall"):
+        if getattr(args, name) is not None:
+            setattr(t, name, getattr(args, name))
     if args.min_detected is not None:
         t.min_detected_fraction = args.min_detected
 

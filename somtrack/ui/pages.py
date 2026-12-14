@@ -278,6 +278,62 @@ class SourcePage(Page):
             "and coverage."))
         form.addRow("", self.wells)
 
+        # wall zone: both off by default (the equal-area ring of 3.2)
+        self.edge_width = QDoubleSpinBox()
+        self.edge_width.setDecimals(3)
+        self.edge_width.setRange(0.0, 1e6)
+        self.edge_width.setValue(0.0)
+        self.edge_width.setSpecialValueText(tr("half the well area"))
+        self.edge_width_unit = QComboBox()
+        self.edge_width_unit.addItem(tr("length unit"), "length")
+        self.edge_width_unit.addItem(tr("body lengths"), "body")
+        self.body_length = QDoubleSpinBox()
+        self.body_length.setDecimals(4)
+        self.body_length.setRange(0.0, 1e6)
+        self.body_length.setValue(0.0)
+        width_tip = tr(
+            "How far from the wall counts as near the wall for time near the wall "
+            "(edge_frac), measured inward from the radius the animals' centres "
+            "reach. 0 keeps the ring that holds half the well area. Larval zebrafish "
+            "are steered by the wall out to about one body length in 16-mm and 35-mm "
+            "wells alike, so a width of one body length compares plates of different "
+            "sizes.")
+        body_tip = tr("Body length in the length unit; needed when the width is "
+                      "given in body lengths.")
+        roww = QHBoxLayout()
+        roww.addWidget(self.edge_width)
+        roww.addWidget(self.edge_width_unit)
+        roww.addWidget(help_label(tr("body length"), body_tip))
+        roww.addWidget(self.body_length)
+        holderw = QWidget(); holderw.setLayout(roww)
+        set_tip(self.edge_width, width_tip)
+        set_tip(self.body_length, body_tip)
+        add_row(form, tr("Wall zone width"), holderw, width_tip)
+
+        self.edge_null = QSpinBox()
+        self.edge_null.setRange(0, 500)
+        self.edge_null.setValue(0)
+        self.edge_null.setSpecialValueText(tr("off"))
+        self.edge_null_wall = QComboBox()
+        self.edge_null_wall.addItem(tr("slides along the wall"), "slide")
+        self.edge_null_wall.addItem(tr("bounces off the wall"), "reflect")
+        null_tip = tr(
+            "Copies of each animal that keep its bouts but turn each one by a random "
+            "angle, so they ignore the wall. Their time near the wall is the chance "
+            "level (edge_frac_null), and edge_frac_excess is the animal's time beyond "
+            "it. 20 copies are enough; 0 switches it off. The second box says what a "
+            "copy does when a step would take it out of the well.")
+        rown = QHBoxLayout()
+        rown.addWidget(self.edge_null)
+        rown.addWidget(help_label(tr("copies; a step out of the well"), null_tip))
+        rown.addWidget(self.edge_null_wall)
+        holdern = QWidget(); holdern.setLayout(rown)
+        set_tip(self.edge_null, null_tip)
+        add_row(form, tr("Wall-zone chance level"), holdern, null_tip)
+        self._wall_controls = (holderw, holdern)
+        self.wells.toggled.connect(self._enable_wall_controls)
+        self._enable_wall_controls(self.wells.isChecked())
+
         self.smoothing = QSpinBox()
         self.smoothing.setRange(0, 51)
         self.smoothing.setSingleStep(2)
@@ -285,6 +341,10 @@ class SourcePage(Page):
         add_row(form, tr("Coordinate smoothing"), self.smoothing,
                 tr("Savitzky-Golay window in frames; 0 disables smoothing."))
         return box
+
+    def _enable_wall_controls(self, on: bool) -> None:
+        for w in self._wall_controls:
+            w.setEnabled(bool(on))
 
     # ------------------------------------------------------------- path B
     def _build_feature_page(self) -> QWidget:
@@ -431,6 +491,10 @@ class SourcePage(Page):
             cm = self.colmap.to_map()
             if not cm.required_ok():
                 return tr("Track, X, Y and time columns must all be mapped.")
+            if (self.wells.isChecked() and self.edge_width.value() > 0
+                    and _value(self.edge_width_unit) == "body" and self.body_length.value() <= 0):
+                return tr("The wall zone width is in body lengths: set the body length, "
+                          "or give the width in the length unit.")
             return None
         if not self.feat_path.text().strip():
             return tr("Choose a multi-dimensional table.")
@@ -454,6 +518,11 @@ class SourcePage(Page):
             self._gap_frames = t.max_step_frames
         self.auto_halt.setChecked(t.auto_halt_threshold)
         self.wells.setChecked(t.arena == "wells")
+        self.edge_width.setValue(t.edge_width)
+        _select(self.edge_width_unit, t.edge_width_unit)
+        self.body_length.setValue(t.body_length)
+        self.edge_null.setValue(t.edge_null)
+        _select(self.edge_null_wall, t.edge_null_wall)
         self.smoothing.setValue(t.smoothing_window)
 
     def _inputs(self) -> tuple:
@@ -468,7 +537,9 @@ class SourcePage(Page):
                 self.trim.value(), self.auto_halt.isChecked(),
                 self.smoothing.value(), self.min_detected.value(),
                 self.despike.isChecked(), self.split_gaps.isChecked(),
-                self.wells.isChecked())
+                self.wells.isChecked(), self.edge_width.value(),
+                _value(self.edge_width_unit), self.body_length.value(),
+                self.edge_null.value(), _value(self.edge_null_wall))
 
     def commit(self) -> None:
         cfg = self.state.config
@@ -527,6 +598,11 @@ class SourcePage(Page):
         t.max_step_frames = self._gap_frames if self.split_gaps.isChecked() else 0
         t.auto_halt_threshold = self.auto_halt.isChecked()
         t.arena = "wells" if self.wells.isChecked() else "none"
+        t.edge_width = self.edge_width.value()
+        t.edge_width_unit = _value(self.edge_width_unit, "length")
+        t.body_length = self.body_length.value()
+        t.edge_null = self.edge_null.value()
+        t.edge_null_wall = _value(self.edge_null_wall, "slide")
         t.smoothing_window = self.smoothing.value()
 
 

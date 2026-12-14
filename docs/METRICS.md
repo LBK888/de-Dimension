@@ -307,12 +307,20 @@ The spectral metrics use a periodogram: mean removed, Hann window, $P(f) = \lver
 
 ### 3.12 Position in the well (`arena = "wells"`)
 
-$r_i = \lVert \mathbf p_i - \mathbf c\rVert / R$ (see 2.6). A detection is *in-well* when $r_i \le 1.3$. The outer ring $r > 1/\sqrt2 \approx 0.707$ holds half of the well area, and the central disc $r < 0.5$ holds a quarter.
+$r_i = \lVert \mathbf p_i - \mathbf c\rVert / R$ (see 2.6). A detection is *in-well* when $r_i \le 1.3$. The central disc $r < 0.5$ holds a quarter of the well area.
+
+**Wall zone.** A position is near the wall when $r_i > \rho$. By default $\rho = 1/\sqrt2 \approx 0.707$, the outer ring that holds half of the well area. With `edge_width` $w > 0$ the ring has a fixed width instead, measured inward from the reachable radius: $\rho = \max(0,\ 1 - w/R)$, with $w$ in the length unit (`edge_width_unit = "length"`) or $w$ = `edge_width` × `body_length` (`edge_width_unit = "body"`). $R$ is the radius the animals' centres reach (2.6), not the radius of the well floor, so $w$ is measured from where the centre stops, not from the wall itself.
+
+Why a fixed width: in wild-type larval zebrafish the wall turns moving steps along it (the tangential bias of moving steps, measured against the null below) over about one body length from the reachable radius, and this held in 16-mm wells ($R \approx 1.9$ body lengths) and in 35-mm wells ($R \approx 3.5$–3.9 body lengths). As a fraction of $R$ the same zone spans 0.10–0.54, so no single fraction of the radius describes "near the wall" in both plates.
+
+**Chance level** (`edge_null` = $n > 0$). The equal-area ring does not make 0.5 the chance level: an animal that swims in straight bouts and ignores the wall still collects at it. Each animal is therefore compared with $n$ copies of itself. A copy starts where the animal starts and makes the same steps, but every bout (a run of moving steps $M_i$) is turned by its own angle $\phi \sim U(0, 2\pi)$, so bout lengths, timing and curvature are kept and only the direction relative to the wall is lost. Still steps, jitter below the movement threshold and detection gaps leave a copy where it is. A step that would take a copy beyond $r = 1$ ends against the wall (`edge_null_wall = "slide"`) or is mirrored back, $r \to 2 - r$ (`"reflect"`). Random angles come from a generator seeded with `edge_null_seed` and a CRC32 of the track's uid, so a run is reproducible and does not depend on the order of the tracks.
 
 | Metric | Unit | Definition | Notes |
 |---|---|---|---|
-| `edge_frac` | 0–1 | $\operatorname{mean}\{[r_i > 1/\sqrt2] : \text{in-well}\}$ | ● thigmotaxis |
-| `edge_frac_moving` | 0–1 | $\operatorname{mean}\{[(r_i+r_{i+1})/2 > 1/\sqrt2] : M_i,\ \text{both ends in-well}\}$ | ● ≥ $n_{\min}$ such steps |
+| `edge_frac` | 0–1 | $\operatorname{mean}\{[r_i > \rho] : \text{in-well}\}$ | ● thigmotaxis; $\rho = 1/\sqrt2$ unless `edge_width` is set |
+| `edge_frac_moving` | 0–1 | $\operatorname{mean}\{[(r_i+r_{i+1})/2 > \rho] : M_i,\ \text{both ends in-well}\}$ | ● ≥ $n_{\min}$ such steps |
+| `edge_frac_null` | 0–1 | $\frac1n \sum_{j=1}^{n} \operatorname{mean}\{[r^{(j)}_i > \rho] : \text{in-well}\}$, $r^{(j)}$ = radial position of copy $j$ | `edge_null` > 0; the frames counted are the animal's in-well frames |
+| `edge_frac_excess` | −1–1 | `edge_frac` − `edge_frac_null` | `edge_null` > 0; > 0 = more time near the wall than the animal's own swimming gives |
 | `r_norm_mean` | 0–1 | $\operatorname{mean}\{r_i : \text{in-well}\}$ | ● |
 | `centre_entry_rate` | $1/T$ | $\#\{i : V_i,\ \neg C_i,\ C_{i+1}\} / T_V$, with $C_i$: $r_i < 0.5$ and in-well | ● ×60 for per minute when $T$ = s |
 | `well_coverage` | 0–1 | (cells whose centre lies within $R$ that hold some $\mathbf p_i$ with $r_i \le 1$) / (cells whose centre lies within $R$) | ● square cells of side `coverage_cell` (default $D/16$), anchored at $\mathbf c$; a rim cell centred outside $R$ is not counted, so the value cannot exceed 1 |

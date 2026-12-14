@@ -459,6 +459,42 @@ def test_a_loaded_gap_span_survives_the_source_page(qapp):
     assert t.max_step_frames == 3
 
 
+def test_the_wall_zone_options_round_trip_and_follow_the_wells_box(qapp):
+    from somtrack.config import TrackConfig
+    from somtrack.ui.main_window import MainWindow
+
+    w = MainWindow()
+    page = w.source_page
+    cfg = AnalysisConfig()
+    cfg.track.arena = "wells"
+    cfg.track.edge_width = 1.0
+    cfg.track.edge_width_unit = "body"
+    cfg.track.body_length = 4.0
+    cfg.track.edge_null = 20
+    cfg.track.edge_null_wall = "reflect"
+    page.load_config(cfg)
+    assert all(h.isEnabled() for h in page._wall_controls)
+
+    t = TrackConfig()
+    page.write_track_settings(t)
+    assert (t.edge_width, t.edge_width_unit, t.body_length, t.edge_null, t.edge_null_wall) == \
+        (1.0, "body", 4.0, 20, "reflect")
+
+    before = page._inputs()
+    page.edge_null.setValue(5)
+    assert page._inputs() != before                 # a change asks for the metrics again
+
+    page.wells.setChecked(False)
+    assert not any(h.isEnabled() for h in page._wall_controls)
+
+    # the defaults reproduce the equal-area ring and no null
+    page.load_config(AnalysisConfig())
+    t = TrackConfig()
+    page.write_track_settings(t)
+    assert (t.edge_width, t.edge_width_unit, t.edge_null, t.edge_null_wall) == \
+        (0.0, "length", 0, "slide")
+
+
 # ==========================================================================
 # Dark mode and hover help
 # ==========================================================================
